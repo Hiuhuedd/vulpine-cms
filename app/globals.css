@@ -1,0 +1,41 @@
+@import "tailwindcss";
+
+:root {
+  --color-primary: #004E3F;       /* Deep forest green */
+  --color-accent: #A4CE31;        /* Lime green */
+  --color-accent-mid: #ACCE54;    /* Medium lime */
+  --color-light-green: #D1E59C;   /* Light lime tint */
+  --color-surface: #E0E8D8;       /* Off-white green surface */
+  --color-teal: #4F8280;          /* Supporting teal */
+  --color-white: #FFFFFF;
+  --color-dark: #0D1A12;          /* Near-black */
+
+  --font-serif: var(--font-playfair), "Playfair Display", serif;
+  --font-sans: var(--font-dmsans), "DM Sans", sans-serif;
+}
+
+@theme {
+  --color-primary: var(--color-primary);
+  --color-accent: var(--color-accent);
+  --color-accent-mid: var(--color-accent-mid);
+  --color-light-green: var(--color-light-green);
+  --color-surface: var(--color-surface);
+  --color-teal: var(--color-teal);
+  --color-white: var(--color-white);
+  --color-dark: var(--color-dark);
+
+  --font-serif: var(--font-serif);
+  --font-sans: var(--font-sans);
+}
+
+body {
+  background-color: #f9fafb; /* Light grey content area */
+  color: var(--color-dark);
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+}
+
+/* Sharp architectural border-radius (max 2px) */
+.architectural-btn, .architectural-card {
+  border-radius: 2px !important;
+}

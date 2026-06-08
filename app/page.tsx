@@ -1,0 +1,1238 @@
+'use client';
+
+import React, { useState, useEffect } from 'react';
+import Image from 'next/image';
+import { signOut } from 'firebase/auth';
+import { 
+  collection, doc, getDoc, getDocs, setDoc, 
+  updateDoc, deleteDoc, onSnapshot 
+} from 'firebase/firestore';
+import { auth, db } from '@/lib/firebase';
+import { 
+  BrandingSettings, SectionData, ProjectData, 
+  TeamMemberData, TestimonialData 
+} from '@/types/cms';
+import { 
+  Layers, Palette, Briefcase, Users, MessageSquare, 
+  Image as ImageIcon, Eye, LogOut, Plus, Trash, 
+  Edit, Save, Upload, Copy, Check, CheckSquare, X 
+} from 'lucide-react';
+
+export default function AdminDashboard() {
+  const [activeTab, setActiveTab] = useState<'visibility' | 'sections' | 'branding' | 'projects' | 'team' | 'testimonials' | 'images'>('visibility');
+  const [branding, setBranding] = useState<BrandingSettings | null>(null);
+  const [sections, setSections] = useState<{ [id: string]: SectionData }>({});
+  const [projects, setProjects] = useState<ProjectData[]>([]);
+  const [team, setTeam] = useState<TeamMemberData[]>([]);
+  const [testimonials, setTestimonials] = useState<TestimonialData[]>([]);
+  const [uploadedImages, setUploadedImages] = useState<string[]>([]);
+  
+  const [loading, setLoading] = useState(true);
+
+  // Real-time listener for settings & sections
+  useEffect(() => {
+    setLoading(true);
+    
+    // 1. Branding listener
+    const brandRef = doc(db, 'settings', 'branding');
+    const unsubBrand = onSnapshot(brandRef, (snap) => {
+      if (snap.exists()) setBranding(snap.data() as BrandingSettings);
+    });
+
+    // 2. Sections listener
+    const sectionsRef = collection(db, 'sections');
+    const unsubSections = onSnapshot(sectionsRef, (snap) => {
+      const data: { [id: string]: SectionData } = {};
+      snap.forEach((doc) => {
+        data[doc.id] = { ...doc.data(), sectionId: doc.id } as SectionData;
+      });
+      setSections(data);
+    });
+
+    // 3. Projects
+    const fetchProjects = async () => {
+      const snap = await getDocs(collection(db, 'projects'));
+      const list: ProjectData[] = [];
+      snap.forEach((doc) => list.push(doc.data() as ProjectData));
+      setProjects(list);
+    };
+    fetchProjects();
+
+    // 4. Team
+    const fetchTeam = async () => {
+      const snap = await getDocs(collection(db, 'team'));
+      const list: TeamMemberData[] = [];
+      snap.forEach((doc) => list.push(doc.data() as TeamMemberData));
+      setTeam(list);
+    };
+    fetchTeam();
+
+    // 5. Testimonials
+    const fetchTestimonials = async () => {
+      const snap = await getDocs(collection(db, 'testimonials'));
+      const list: TestimonialData[] = [];
+      snap.forEach((doc) => list.push(doc.data() as TestimonialData));
+      setTestimonials(list);
+      setLoading(false);
+    };
+    fetchTestimonials();
+
+    return () => {
+      unsubBrand();
+      unsubSections();
+    };
+  }, []);
+
+  const handleLogout = async () => {
+    if (confirm("Sign out of the CMS console?")) {
+      await signOut(auth);
+    }
+  };
+
+  return (
+    <div className="min-h-screen flex bg-gray-50 font-sans">
+      {/* Sidebar navigation */}
+      <aside className="w-64 bg-dark text-white flex flex-col justify-between shrink-0">
+        <div>
+          {/* Header/Logo */}
+          <div className="p-6 border-b border-primary/20">
+            <Image
+              src="/vulpine-logo.png"
+              alt="Vulpine Limited"
+              width={130}
+              height={48}
+              className="h-12 w-auto object-contain brightness-0 invert"
+            />
+            <span className="text-[9px] tracking-[0.2em] text-accent uppercase font-bold block mt-2">CMS Admin</span>
+          </div>
+
+          {/* Nav Items */}
+          <nav className="p-4 space-y-1">
+            <SidebarItem 
+              active={activeTab === 'visibility'} 
+              icon={Eye} 
+              label="Visibility Toggle" 
+              onClick={() => setActiveTab('visibility')} 
+            />
+            <SidebarItem 
+              active={activeTab === 'sections'} 
+              icon={Layers} 
+              label="Page Editor" 
+              onClick={() => setActiveTab('sections')} 
+            />
+            <SidebarItem 
+              active={activeTab === 'branding'} 
+              icon={Palette} 
+              label="Brand Settings" 
+              onClick={() => setActiveTab('branding')} 
+            />
+            <SidebarItem 
+              active={activeTab === 'projects'} 
+              icon={Briefcase} 
+              label="Projects Manager" 
+              onClick={() => setActiveTab('projects')} 
+            />
+            <SidebarItem 
+              active={activeTab === 'team'} 
+              icon={Users} 
+              label="Team Manager" 
+              onClick={() => setActiveTab('team')} 
+            />
+            <SidebarItem 
+              active={activeTab === 'testimonials'} 
+              icon={MessageSquare} 
+              label="Testimonials" 
+              onClick={() => setActiveTab('testimonials')} 
+            />
+            <SidebarItem 
+              active={activeTab === 'images'} 
+              icon={ImageIcon} 
+              label="Image Manager" 
+              onClick={() => setActiveTab('images')} 
+            />
+          </nav>
+        </div>
+
+        {/* Footer/Logout */}
+        <div className="p-4 border-t border-primary/20">
+          <button 
+            onClick={handleLogout}
+            className="w-full flex items-center space-x-3 p-3 text-white/70 hover:text-accent hover:bg-primary/30 font-bold text-xs uppercase tracking-widest architectural-btn transition-colors cursor-pointer"
+          >
+            <LogOut size={16} />
+            <span>Sign Out</span>
+          </button>
+        </div>
+      </aside>
+
+      {/* Main Content Area */}
+      <main className="flex-grow p-8 sm:p-10 max-h-screen overflow-y-auto">
+        {loading ? (
+          <div className="h-full flex items-center justify-center text-dark/50 font-sans">
+            Loading CMS data...
+          </div>
+        ) : (
+          <div className="max-w-6xl mx-auto space-y-6">
+            
+            {/* Visibility Manager Panel */}
+            {activeTab === 'visibility' && (
+              <VisibilityPanel sections={sections} />
+            )}
+
+            {/* Brand Settings Panel */}
+            {activeTab === 'branding' && branding && (
+              <BrandingPanel branding={branding} />
+            )}
+
+            {/* Page Sections Editor Panel */}
+            {activeTab === 'sections' && (
+              <SectionsPanel sections={sections} />
+            )}
+
+            {/* Projects Manager Panel */}
+            {activeTab === 'projects' && (
+              <ProjectsPanel initialProjects={projects} />
+            )}
+
+            {/* Team Manager Panel */}
+            {activeTab === 'team' && (
+              <TeamPanel initialTeam={team} />
+            )}
+
+            {/* Testimonials Manager Panel */}
+            {activeTab === 'testimonials' && (
+              <TestimonialsPanel initialTestimonials={testimonials} />
+            )}
+
+            {/* Image Upload Manager Panel */}
+            {activeTab === 'images' && (
+              <ImagesPanel uploadedImages={uploadedImages} setUploadedImages={setUploadedImages} />
+            )}
+
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
+
+/* Sidebar Navigation Item */
+interface SidebarItemProps {
+  active: boolean;
+  icon: React.ComponentType<any>;
+  label: string;
+  onClick: () => void;
+}
+function SidebarItem({ active, icon: Icon, label, onClick }: SidebarItemProps) {
+  return (
+    <button
+      onClick={onClick}
+      className={`w-full flex items-center space-x-3.5 px-4 py-3.5 text-xs font-bold uppercase tracking-wider transition-colors duration-200 architectural-btn text-left cursor-pointer ${
+        active 
+          ? 'bg-accent text-dark border-l-4 border-primary' 
+          : 'text-white/70 hover:text-white hover:bg-primary/20'
+      }`}
+    >
+      <Icon size={16} />
+      <span>{label}</span>
+    </button>
+  );
+}
+
+/* 1. VISIBILITY PANEL */
+function VisibilityPanel({ sections }: { sections: { [id: string]: SectionData } }) {
+  const toggleVisibility = async (id: string, current: boolean) => {
+    try {
+      await updateDoc(doc(db, 'sections', id), { visible: !current });
+    } catch (err) {
+      console.error(err);
+      alert('Failed to update visibility toggle.');
+    }
+  };
+
+  return (
+    <div className="bg-white border border-gray-200 p-8 architectural-card shadow-sm space-y-6">
+      <div>
+        <h2 className="font-serif text-2xl font-bold text-dark">Section Visibility Controls</h2>
+        <p className="text-dark/60 font-sans text-xs mt-1">Master switchboard to toggle page components on or off on the public website.</p>
+      </div>
+
+      <div className="divide-y divide-gray-100">
+        {Object.entries(sections).map(([id, s]) => (
+          <div key={id} className="py-4 flex items-center justify-between">
+            <div>
+              <h4 className="font-serif text-sm font-bold text-dark uppercase tracking-wide">{id} Section</h4>
+              <p className="text-dark/50 font-sans text-xs mt-0.5">{s.heading || 'No Heading Defined'}</p>
+            </div>
+            <button
+              onClick={() => toggleVisibility(id, s.visible)}
+              className={`px-4 py-2 text-[10px] font-bold uppercase tracking-wider architectural-btn cursor-pointer ${
+                s.visible 
+                  ? 'bg-accent text-dark border-2 border-accent' 
+                  : 'bg-gray-100 text-gray-500 border-2 border-transparent'
+              }`}
+            >
+              {s.visible ? 'VISIBLE' : 'HIDDEN'}
+            </button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* 2. BRANDING PANEL */
+function BrandingPanel({ branding }: { branding: BrandingSettings }) {
+  const [form, setForm] = useState<BrandingSettings>({ ...branding });
+  const [saving, setSaving] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await setDoc(doc(db, 'settings', 'branding'), form);
+      alert('Brand colors saved successfully! Client website is updated.');
+    } catch (err) {
+      console.error(err);
+      alert('Failed to save colors.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleColorChange = (key: keyof BrandingSettings, val: string) => {
+    setForm((prev) => ({ ...prev, [key]: val }));
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="bg-white border border-gray-200 p-8 architectural-card shadow-sm space-y-8">
+      <div className="flex justify-between items-end">
+        <div>
+          <h2 className="font-serif text-2xl font-bold text-dark">Brand Design System</h2>
+          <p className="text-dark/60 font-sans text-xs mt-1">Select and customize global brand color scheme variables. Changes reflect in real-time on page load.</p>
+        </div>
+        <button
+          type="submit"
+          disabled={saving}
+          className="architectural-btn bg-primary text-white font-sans text-xs font-bold uppercase tracking-widest px-6 py-3 hover:bg-primary-dark transition-all flex items-center space-x-2 cursor-pointer"
+        >
+          <Save size={14} />
+          <span>{saving ? 'Saving...' : 'Save Settings'}</span>
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
+        <ColorPickerItem label="Primary (Deep Forest Green)" value={form.primary} onChange={(val) => handleColorChange('primary', val)} />
+        <ColorPickerItem label="Accent (Lime Green)" value={form.accent} onChange={(val) => handleColorChange('accent', val)} />
+        <ColorPickerItem label="Accent Mid (Medium Lime)" value={form.accentMid} onChange={(val) => handleColorChange('accentMid', val)} />
+        <ColorPickerItem label="Light Green Tint" value={form.lightGreen} onChange={(val) => handleColorChange('lightGreen', val)} />
+        <ColorPickerItem label="Surface Off-White" value={form.surface} onChange={(val) => handleColorChange('surface', val)} />
+        <ColorPickerItem label="Teal support" value={form.teal} onChange={(val) => handleColorChange('teal', val)} />
+        <ColorPickerItem label="White backdrop" value={form.white} onChange={(val) => handleColorChange('white', val)} />
+        <ColorPickerItem label="Near-Black Text" value={form.dark} onChange={(val) => handleColorChange('dark', val)} />
+      </div>
+    </form>
+  );
+}
+
+function ColorPickerItem({ label, value, onChange }: { label: string; value: string; onChange: (val: string) => void }) {
+  return (
+    <div className="border border-gray-200 p-4 space-y-3.5 architectural-card flex flex-col justify-between">
+      <span className="text-[10px] font-bold uppercase tracking-wider text-dark/60 block">{label}</span>
+      <div className="flex items-center space-x-3">
+        <input 
+          type="color" 
+          value={value} 
+          onChange={(e) => onChange(e.target.value)} 
+          className="w-10 h-10 border border-gray-200 cursor-pointer p-0 bg-transparent rounded"
+        />
+        <input 
+          type="text" 
+          value={value} 
+          onChange={(e) => onChange(e.target.value)} 
+          className="bg-gray-50 border border-gray-200 px-3 py-1.5 text-xs font-mono font-bold uppercase w-28 text-center"
+        />
+      </div>
+    </div>
+  );
+}
+
+/* 3. SECTIONS PANEL (PAGE EDITOR WITH LIVE PREVIEW) */
+function SectionsPanel({ sections }: { sections: { [id: string]: SectionData } }) {
+  const [selectedId, setSelectedId] = useState<string>('hero');
+  const [editorForm, setEditorForm] = useState<SectionData | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (sections[selectedId]) {
+      setEditorForm({ ...sections[selectedId] });
+    }
+  }, [selectedId, sections]);
+
+  const handleFieldChange = (key: keyof SectionData, val: any) => {
+    if (editorForm) {
+      setEditorForm((prev) => prev ? { ...prev, [key]: val } : null);
+    }
+  };
+
+  const saveSectionContent = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editorForm) return;
+    setSaving(true);
+    try {
+      await setDoc(doc(db, 'sections', selectedId), editorForm);
+      alert(`Section ${selectedId} content updated successfully!`);
+    } catch (err) {
+      console.error(err);
+      alert('Failed to save section content.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (!editorForm) return null;
+
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      
+      {/* Left side: Editor form */}
+      <form onSubmit={saveSectionContent} className="lg:col-span-7 bg-white border border-gray-200 p-8 architectural-card shadow-sm space-y-6">
+        <div className="flex justify-between items-center border-b border-gray-100 pb-4">
+          <div className="space-y-1">
+            <h2 className="font-serif text-xl font-bold text-dark">Page Section Editor</h2>
+            <select
+              value={selectedId}
+              onChange={(e) => setSelectedId(e.target.value)}
+              className="bg-gray-50 border border-gray-200 px-3 py-1 text-xs font-bold uppercase tracking-wider"
+            >
+              {Object.keys(sections).map((id) => (
+                <option key={id} value={id}>{id.toUpperCase()}</option>
+              ))}
+            </select>
+          </div>
+          <button
+            type="submit"
+            disabled={saving}
+            className="architectural-btn bg-primary text-white font-sans text-xs font-bold uppercase tracking-widest px-6 py-2.5 hover:bg-primary-dark transition-all flex items-center space-x-2 cursor-pointer"
+          >
+            <Save size={14} />
+            <span>{saving ? 'Saving...' : 'Save Content'}</span>
+          </button>
+        </div>
+
+        {/* Dynamic Fields based on schema */}
+        {editorForm.heading !== undefined && (
+          <div className="space-y-2">
+            <label className="text-[10px] font-bold uppercase tracking-wider text-dark/60 block">Heading Title</label>
+            <input
+              type="text"
+              value={editorForm.heading || ''}
+              onChange={(e) => handleFieldChange('heading', e.target.value)}
+              className="w-full bg-gray-50 border border-gray-200 px-4 py-2.5 text-xs font-sans focus:outline-none"
+            />
+          </div>
+        )}
+
+        {editorForm.subheading !== undefined && (
+          <div className="space-y-2">
+            <label className="text-[10px] font-bold uppercase tracking-wider text-dark/60 block">Sub-Heading</label>
+            <input
+              type="text"
+              value={editorForm.subheading || ''}
+              onChange={(e) => handleFieldChange('subheading', e.target.value)}
+              className="w-full bg-gray-50 border border-gray-200 px-4 py-2.5 text-xs font-sans focus:outline-none"
+            />
+          </div>
+        )}
+
+        {editorForm.body !== undefined && (
+          <div className="space-y-2">
+            <label className="text-[10px] font-bold uppercase tracking-wider text-dark/60 block">Body Copy</label>
+            <textarea
+              rows={4}
+              value={editorForm.body || ''}
+              onChange={(e) => handleFieldChange('body', e.target.value)}
+              className="w-full bg-gray-50 border border-gray-200 px-4 py-2.5 text-xs font-sans focus:outline-none leading-relaxed"
+            />
+          </div>
+        )}
+
+        {editorForm.ctaLabel !== undefined && (
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <label className="text-[10px] font-bold uppercase tracking-wider text-dark/60 block">CTA Button Label</label>
+              <input
+                type="text"
+                value={editorForm.ctaLabel || ''}
+                onChange={(e) => handleFieldChange('ctaLabel', e.target.value)}
+                className="w-full bg-gray-50 border border-gray-200 px-4 py-2.5 text-xs font-sans focus:outline-none"
+              />
+            </div>
+            <div className="space-y-2">
+              <label className="text-[10px] font-bold uppercase tracking-wider text-dark/60 block">CTA Redirect Link</label>
+              <input
+                type="text"
+                value={editorForm.ctaLink || ''}
+                onChange={(e) => handleFieldChange('ctaLink', e.target.value)}
+                className="w-full bg-gray-50 border border-gray-200 px-4 py-2.5 text-xs font-sans focus:outline-none"
+              />
+            </div>
+          </div>
+        )}
+
+        {editorForm.ceoQuote !== undefined && (
+          <div className="space-y-2">
+            <label className="text-[10px] font-bold uppercase tracking-wider text-dark/60 block">CEO Pull Quote</label>
+            <textarea
+              rows={3}
+              value={editorForm.ceoQuote || ''}
+              onChange={(e) => handleFieldChange('ceoQuote', e.target.value)}
+              className="w-full bg-gray-50 border border-gray-200 px-4 py-2.5 text-xs font-sans focus:outline-none font-serif italic font-bold"
+            />
+          </div>
+        )}
+
+        {(editorForm.images !== undefined || selectedId === 'hero') && (
+          <div className="space-y-2">
+            <label className="text-[10px] font-bold uppercase tracking-wider text-dark/60 block">Background / Feature Image URL</label>
+            <input
+              type="text"
+              value={editorForm.images?.[0] || ''}
+              onChange={(e) => {
+                const newImages = [...(editorForm.images || [])];
+                newImages[0] = e.target.value;
+                handleFieldChange('images', newImages);
+              }}
+              placeholder="https://..."
+              className="w-full bg-gray-50 border border-gray-200 px-4 py-2.5 text-xs font-sans focus:outline-none"
+            />
+          </div>
+        )}
+      </form>
+
+      {/* Right side: Live Preview Frame */}
+      <div className="lg:col-span-5 bg-dark text-white p-6 border-t-4 border-accent shadow-md architectural-card space-y-6">
+        <div>
+          <span className="text-[9px] font-bold uppercase tracking-widest text-accent bg-primary px-3 py-1">LIVE CMS PREVIEW</span>
+          <h4 className="font-serif text-sm font-bold text-white mt-4 uppercase">Section Render Model: {selectedId}</h4>
+        </div>
+
+        <div className="border border-white/10 p-6 space-y-4">
+          {selectedId === 'hero' && (
+            <div className="space-y-4 text-center">
+              <span className="text-[9px] tracking-[0.2em] text-accent uppercase font-bold">{editorForm.subheading}</span>
+              <h3 className="font-serif text-xl font-bold leading-snug">{editorForm.heading}</h3>
+              <p className="text-white/60 font-sans text-[11px] leading-relaxed line-clamp-3">{editorForm.body}</p>
+              <div className="pt-2 flex justify-center space-x-2">
+                <button className="architectural-btn bg-accent text-dark text-[10px] font-bold uppercase px-4 py-2">{editorForm.ctaLabel}</button>
+                <button className="architectural-btn border border-white text-white text-[10px] font-bold uppercase px-4 py-2">Contact Us</button>
+              </div>
+            </div>
+          )}
+
+          {selectedId === 'about' && (
+            <div className="space-y-4">
+              <span className="text-[9px] text-accent uppercase font-bold">{selectedId.toUpperCase()}</span>
+              <div className="border-l-2 border-accent pl-3">
+                <p className="font-serif text-xs italic font-bold text-white/90">"{editorForm.ceoQuote}"</p>
+              </div>
+              <h4 className="font-serif text-sm font-bold mt-3">{editorForm.heading}</h4>
+              <p className="text-white/60 text-[11px] leading-relaxed">{editorForm.body}</p>
+            </div>
+          )}
+
+          {selectedId === 'cta' && (
+            <div className="space-y-4 text-center">
+              <h3 className="font-serif text-lg font-bold">{editorForm.heading}</h3>
+              <p className="text-white/60 font-sans text-xs">{editorForm.subheading}</p>
+              <button className="architectural-btn bg-accent text-dark text-[10px] font-bold uppercase px-6 py-2">{editorForm.ctaLabel}</button>
+            </div>
+          )}
+
+          {!['hero', 'about', 'cta'].includes(selectedId) && (
+            <div className="text-center text-white/40 text-xs font-sans py-12">
+              Structured grid section. Fields update metadata details.
+            </div>
+          )}
+        </div>
+      </div>
+
+    </div>
+  );
+}
+
+/* 4. PROJECTS MANAGER PANEL */
+function ProjectsPanel({ initialProjects }: { initialProjects: ProjectData[] }) {
+  const [projects, setProjects] = useState<ProjectData[]>(initialProjects);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editMode, setEditMode] = useState(false);
+  const [form, setForm] = useState<ProjectData>({
+    id: '',
+    title: '',
+    category: 'Building Works',
+    location: '',
+    client: '',
+    status: 'Completed',
+    description: '',
+    images: [],
+    visible: true
+  });
+  const [imageInput, setImageInput] = useState('');
+  const [uploading, setUploading] = useState(false);
+
+  const openAddModal = () => {
+    setEditMode(false);
+    setForm({
+      id: 'proj_' + Date.now(),
+      title: '',
+      category: 'Building Works',
+      location: '',
+      client: '',
+      status: 'Completed',
+      description: '',
+      images: [],
+      visible: true
+    });
+    setImageInput('');
+    setModalOpen(true);
+  };
+
+  const openEditModal = (proj: ProjectData) => {
+    setEditMode(true);
+    setForm({ ...proj });
+    setImageInput('');
+    setModalOpen(true);
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!form.title || !form.location || form.images.length === 0) {
+      alert('Missing details or image URLs.');
+      return;
+    }
+    try {
+      await setDoc(doc(db, 'projects', form.id), form);
+      alert('Project saved successfully!');
+      
+      // Update local state
+      if (editMode) {
+        setProjects((prev) => prev.map((p) => p.id === form.id ? form : p));
+      } else {
+        setProjects((prev) => [...prev, form]);
+      }
+      setModalOpen(false);
+    } catch (err) {
+      console.error(err);
+      alert('Failed to save project.');
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    if (!confirm('Are you sure you want to delete this project?')) return;
+    try {
+      await deleteDoc(doc(db, 'projects', id));
+      setProjects((prev) => prev.filter((p) => p.id !== id));
+      alert('Project deleted.');
+    } catch (err) {
+      console.error(err);
+      alert('Failed to delete.');
+    }
+  };
+
+  // Cloudinary Upload helper inside form
+  const handleFormUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!e.target.files?.[0]) return;
+    setUploading(true);
+    try {
+      const file = e.target.files[0];
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('upload_preset', 'enviromate_unsigned');
+
+      const res = await fetch(`https://api.cloudinary.com/v1_1/dpu3sdksr/image/upload`, {
+        method: 'POST',
+        body: formData
+      });
+      const data = await res.json();
+      if (data.secure_url) {
+        setForm((prev) => ({
+          ...prev,
+          images: [...prev.images, data.secure_url]
+        }));
+      } else {
+        throw new Error('No URL returned');
+      }
+    } catch (err) {
+      console.error(err);
+      alert('Cloudinary upload failed. Check file type/preset.');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const addImageUrl = () => {
+    if (imageInput.trim()) {
+      setForm((prev) => ({
+        ...prev,
+        images: [...prev.images, imageInput.trim()]
+      }));
+      setImageInput('');
+    }
+  };
+
+  const removeImageIdx = (idx: number) => {
+    setForm((prev) => ({
+      ...prev,
+      images: prev.images.filter((_, i) => i !== idx)
+    }));
+  };
+
+  return (
+    <div className="bg-white border border-gray-200 p-8 architectural-card shadow-sm space-y-6 relative">
+      <div className="flex justify-between items-end">
+        <div>
+          <h2 className="font-serif text-2xl font-bold text-dark">Project Portfolio Manager</h2>
+          <p className="text-dark/60 font-sans text-xs mt-1">Add, update, or remove construction works from the project list.</p>
+        </div>
+        <button
+          onClick={openAddModal}
+          className="architectural-btn bg-accent text-dark font-sans text-xs font-bold uppercase tracking-widest px-5 py-3 hover:bg-accent-mid transition-all flex items-center space-x-2 cursor-pointer"
+        >
+          <Plus size={14} />
+          <span>Add Project</span>
+        </button>
+      </div>
+
+      {/* Grid of Projects */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
+        {projects.map((proj) => (
+          <div key={proj.id} className="border border-gray-200 architectural-card flex flex-col justify-between overflow-hidden">
+            <div className="relative aspect-video bg-gray-100">
+              <img src={proj.images[0]} alt="" className="w-full h-full object-cover" />
+              <div className="absolute top-2 left-2 bg-accent text-dark font-sans text-[8px] font-bold tracking-widest uppercase px-2 py-0.5">
+                {proj.category}
+              </div>
+            </div>
+            <div className="p-4 space-y-3.5 flex-grow flex flex-col justify-between">
+              <div>
+                <h4 className="font-serif text-sm font-bold text-dark leading-snug line-clamp-1">{proj.title}</h4>
+                <p className="text-dark/50 text-[10px] font-sans mt-0.5">{proj.location} | {proj.client}</p>
+              </div>
+              
+              <div className="flex items-center justify-between pt-3 border-t border-gray-100 mt-auto">
+                <span className={`text-[9px] font-bold px-2 py-0.5 ${proj.visible ? 'bg-accent/25 text-dark' : 'bg-gray-100 text-gray-500'}`}>
+                  {proj.visible ? 'VISIBLE' : 'HIDDEN'}
+                </span>
+                <div className="flex space-x-2">
+                  <button onClick={() => openEditModal(proj)} className="text-primary hover:text-accent p-1 cursor-pointer"><Edit size={14} /></button>
+                  <button onClick={() => handleDelete(proj.id)} className="text-red-700 hover:text-red-500 p-1 cursor-pointer"><Trash size={14} /></button>
+                </div>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Edit/Add Modal Overlay */}
+      {modalOpen && (
+        <div className="fixed inset-0 z-50 bg-dark/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white border-t-4 border-accent p-6 sm:p-8 max-w-lg w-full max-h-[85vh] overflow-y-auto relative architectural-card">
+            <button onClick={() => setModalOpen(false)} className="absolute top-4 right-4 text-dark hover:text-accent"><X size={20} /></button>
+            <h3 className="font-serif text-lg font-bold text-dark mb-6">{editMode ? 'Edit Project Details' : 'Add New Project'}</h3>
+            
+            <form onSubmit={handleSave} className="space-y-4">
+              <div className="space-y-1">
+                <label className="text-[10px] font-bold uppercase tracking-wider text-dark/60 block">Project Title *</label>
+                <input type="text" required value={form.title} onChange={(e) => setForm({...form, title: e.target.value})} className="w-full bg-gray-50 border border-gray-200 px-3 py-2 text-xs focus:outline-none" />
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold uppercase tracking-wider text-dark/60 block">Category *</label>
+                  <select value={form.category} onChange={(e) => setForm({...form, category: e.target.value})} className="w-full bg-gray-50 border border-gray-200 px-3 py-2 text-xs focus:outline-none">
+                    <option value="Building Works">Building Works</option>
+                    <option value="Road Construction Works">Road Construction Works</option>
+                    <option value="Water & Infrastructure">Water & Infrastructure</option>
+                    <option value="Electrical Works">Electrical Works</option>
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold uppercase tracking-wider text-dark/60 block">Project Status *</label>
+                  <select value={form.status} onChange={(e) => setForm({...form, status: e.target.value})} className="w-full bg-gray-50 border border-gray-200 px-3 py-2 text-xs focus:outline-none">
+                    <option value="Completed">Completed</option>
+                    <option value="In Progress">In Progress</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold uppercase tracking-wider text-dark/60 block">Location *</label>
+                  <input type="text" required value={form.location} onChange={(e) => setForm({...form, location: e.target.value})} className="w-full bg-gray-50 border border-gray-200 px-3 py-2 text-xs" />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold uppercase tracking-wider text-dark/60 block">Client *</label>
+                  <input type="text" required value={form.client} onChange={(e) => setForm({...form, client: e.target.value})} className="w-full bg-gray-50 border border-gray-200 px-3 py-2 text-xs" />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[10px] font-bold uppercase tracking-wider text-dark/60 block">Description *</label>
+                <textarea rows={3} required value={form.description} onChange={(e) => setForm({...form, description: e.target.value})} className="w-full bg-gray-50 border border-gray-200 px-3 py-2 text-xs" />
+              </div>
+
+              {/* Images Manager inside Modal */}
+              <div className="space-y-3 pt-2 border-t border-gray-100">
+                <label className="text-[10px] font-bold uppercase tracking-wider text-dark/60 block">Project Gallery Images *</label>
+                
+                {/* Upload File to Cloudinary Button */}
+                <div className="flex items-center justify-between bg-gray-50 border border-dashed border-gray-300 p-3">
+                  <span className="text-[10px] text-dark/50">Upload from local device</span>
+                  <label className="architectural-btn flex items-center space-x-1 bg-primary text-white text-[9px] font-bold uppercase px-3 py-1.5 cursor-pointer">
+                    <Upload size={10} />
+                    <span>{uploading ? 'Uploading...' : 'Upload File'}</span>
+                    <input type="file" onChange={handleFormUpload} className="hidden" disabled={uploading} />
+                  </label>
+                </div>
+
+                {/* Paste URL Option */}
+                <div className="flex space-x-2">
+                  <input 
+                    type="text" 
+                    placeholder="Or paste Cloudinary URL here" 
+                    value={imageInput} 
+                    onChange={(e) => setImageInput(e.target.value)} 
+                    className="flex-grow bg-gray-50 border border-gray-200 px-3 py-1.5 text-xs" 
+                  />
+                  <button type="button" onClick={addImageUrl} className="architectural-btn bg-gray-200 text-dark text-[10px] font-bold uppercase px-3 cursor-pointer">Add</button>
+                </div>
+
+                {/* Image thumbnails list */}
+                <div className="grid grid-cols-5 gap-2 pt-1">
+                  {form.images.map((img, index) => (
+                    <div key={index} className="relative aspect-square border border-gray-200 bg-gray-50 group">
+                      <img src={img} alt="" className="w-full h-full object-cover" />
+                      <button 
+                        type="button" 
+                        onClick={() => removeImageIdx(index)} 
+                        className="absolute -top-1 -right-1 bg-red-700 text-white rounded-full p-0.5 hover:bg-red-500 cursor-pointer"
+                      >
+                        <X size={10} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex items-center space-x-2 pt-2">
+                <input type="checkbox" id="visible" checked={form.visible} onChange={(e) => setForm({...form, visible: e.target.checked})} className="cursor-pointer" />
+                <label htmlFor="visible" className="text-xs text-dark/80 cursor-pointer">Make project visible in portfolio gallery</label>
+              </div>
+
+              <button
+                type="submit"
+                className="architectural-btn w-full bg-accent text-dark font-sans text-xs font-bold uppercase tracking-widest py-3 hover:bg-accent-mid transition-all cursor-pointer"
+              >
+                Save Project
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* 5. TEAM MANAGER PANEL */
+function TeamPanel({ initialTeam }: { initialTeam: TeamMemberData[] }) {
+  const [team, setTeam] = useState<TeamMemberData[]>(initialTeam);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editMode, setEditMode] = useState(false);
+  const [form, setForm] = useState<TeamMemberData>({
+    id: '',
+    name: '',
+    title: '',
+    bio: '',
+    photo: '',
+    visible: true
+  });
+  const [uploading, setUploading] = useState(false);
+
+  const openAddModal = () => {
+    setEditMode(false);
+    setForm({
+      id: 'team_' + Date.now(),
+      name: '',
+      title: '',
+      bio: '',
+      photo: '',
+      visible: true
+    });
+    setModalOpen(true);
+  };
+
+  const openEditModal = (member: TeamMemberData) => {
+    setEditMode(true);
+    setForm({ ...member });
+    setModalOpen(true);
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!form.name || !form.title || !form.photo) {
+      alert('Missing Name, Title or Photo.');
+      return;
+    }
+    try {
+      await setDoc(doc(db, 'team', form.id!), form);
+      alert('Member saved successfully!');
+      if (editMode) {
+        setTeam((prev) => prev.map((t) => t.id === form.id ? form : t));
+      } else {
+        setTeam((prev) => [...prev, form]);
+      }
+      setModalOpen(false);
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    if (!confirm('Delete this team member?')) return;
+    try {
+      await deleteDoc(doc(db, 'team', id));
+      setTeam((prev) => prev.filter((t) => t.id !== id));
+      alert('Member deleted.');
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!e.target.files?.[0]) return;
+    setUploading(true);
+    try {
+      const file = e.target.files[0];
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('upload_preset', 'enviromate_unsigned');
+
+      const res = await fetch(`https://api.cloudinary.com/v1_1/dpu3sdksr/image/upload`, {
+        method: 'POST',
+        body: formData
+      });
+      const data = await res.json();
+      if (data.secure_url) {
+        setForm((prev) => ({ ...prev, photo: data.secure_url }));
+      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  return (
+    <div className="bg-white border border-gray-200 p-8 architectural-card shadow-sm space-y-6">
+      <div className="flex justify-between items-end">
+        <div>
+          <h2 className="font-serif text-2xl font-bold text-dark">Team Roster Manager</h2>
+          <p className="text-dark/60 font-sans text-xs mt-1">Manage profiles of managing directors, board leaders, and technical experts.</p>
+        </div>
+        <button
+          onClick={openAddModal}
+          className="architectural-btn bg-accent text-dark font-sans text-xs font-bold uppercase tracking-widest px-5 py-3 hover:bg-accent-mid transition-all flex items-center space-x-2 cursor-pointer"
+        >
+          <Plus size={14} />
+          <span>Add Member</span>
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {team.map((member) => (
+          <div key={member.id} className="border border-gray-200 p-4 architectural-card flex space-x-4 items-start justify-between">
+            <div className="flex space-x-4 items-start">
+              <img src={member.photo} alt="" className="w-16 h-20 object-cover bg-gray-100" />
+              <div>
+                <h4 className="font-serif text-sm font-bold text-dark">{member.name}</h4>
+                <p className="text-[10px] font-bold text-accent uppercase tracking-wider">{member.title}</p>
+                <p className="text-[11px] text-dark/60 font-sans line-clamp-2 mt-2 leading-relaxed">{member.bio}</p>
+              </div>
+            </div>
+
+            <div className="flex flex-col space-y-2 shrink-0">
+              <button onClick={() => openEditModal(member)} className="text-primary hover:text-accent p-1 cursor-pointer"><Edit size={14} /></button>
+              <button onClick={() => handleDelete(member.id!)} className="text-red-700 hover:text-red-500 p-1 cursor-pointer"><Trash size={14} /></button>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {modalOpen && (
+        <div className="fixed inset-0 z-50 bg-dark/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white border-t-4 border-accent p-6 sm:p-8 max-w-md w-full relative architectural-card">
+            <button onClick={() => setModalOpen(false)} className="absolute top-4 right-4 text-dark hover:text-accent"><X size={20} /></button>
+            <h3 className="font-serif text-lg font-bold text-dark mb-6">{editMode ? 'Edit Member details' : 'Add New Member'}</h3>
+            
+            <form onSubmit={handleSave} className="space-y-4">
+              <div className="space-y-1">
+                <label className="text-[10px] font-bold uppercase tracking-wider text-dark/60 block">Full Name *</label>
+                <input type="text" required value={form.name} onChange={(e) => setForm({...form, name: e.target.value})} className="w-full bg-gray-50 border border-gray-200 px-3 py-2 text-xs" />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[10px] font-bold uppercase tracking-wider text-dark/60 block">Title / Position *</label>
+                <input type="text" required value={form.title} onChange={(e) => setForm({...form, title: e.target.value})} className="w-full bg-gray-50 border border-gray-200 px-3 py-2 text-xs" />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[10px] font-bold uppercase tracking-wider text-dark/60 block">Bio Paragraph *</label>
+                <textarea rows={3} required value={form.bio} onChange={(e) => setForm({...form, bio: e.target.value})} className="w-full bg-gray-50 border border-gray-200 px-3 py-2 text-xs" />
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-[10px] font-bold uppercase tracking-wider text-dark/60 block">Photo Image *</label>
+                {form.photo && <img src={form.photo} alt="" className="w-16 h-20 object-cover border border-gray-200" />}
+                
+                <div className="flex items-center justify-between bg-gray-50 border border-dashed border-gray-300 p-3">
+                  <span className="text-[10px] text-dark/50">Upload from local device</span>
+                  <label className="architectural-btn flex items-center space-x-1 bg-primary text-white text-[9px] font-bold uppercase px-3 py-1.5 cursor-pointer">
+                    <Upload size={10} />
+                    <span>{uploading ? 'Uploading...' : 'Upload File'}</span>
+                    <input type="file" onChange={handlePhotoUpload} className="hidden" disabled={uploading} />
+                  </label>
+                </div>
+              </div>
+
+              <button type="submit" className="architectural-btn w-full bg-accent text-dark font-sans text-xs font-bold uppercase tracking-widest py-3 hover:bg-accent-mid transition-all cursor-pointer">Save Profile</button>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* 6. TESTIMONIALS MANAGER PANEL */
+function TestimonialsPanel({ initialTestimonials }: { initialTestimonials: TestimonialData[] }) {
+  const [testimonials, setTestimonials] = useState<TestimonialData[]>(initialTestimonials);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editMode, setEditMode] = useState(false);
+  const [form, setForm] = useState<TestimonialData>({
+    id: '',
+    quote: '',
+    clientName: '',
+    clientTitle: '',
+    company: '',
+    visible: true
+  });
+
+  const openAddModal = () => {
+    setEditMode(false);
+    setForm({
+      id: 'test_' + Date.now(),
+      quote: '',
+      clientName: '',
+      clientTitle: '',
+      company: '',
+      visible: true
+    });
+    setModalOpen(true);
+  };
+
+  const openEditModal = (t: TestimonialData) => {
+    setEditMode(true);
+    setForm({ ...t });
+    setModalOpen(true);
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!form.quote || !form.clientName || !form.company) {
+      alert('Missing Quote, Client Name or Company.');
+      return;
+    }
+    try {
+      await setDoc(doc(db, 'testimonials', form.id!), form);
+      alert('Testimonial saved!');
+      if (editMode) {
+        setTestimonials((prev) => prev.map((t) => t.id === form.id ? form : t));
+      } else {
+        setTestimonials((prev) => [...prev, form]);
+      }
+      setModalOpen(false);
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    if (!confirm('Delete this testimonial?')) return;
+    try {
+      await deleteDoc(doc(db, 'testimonials', id));
+      setTestimonials((prev) => prev.filter((t) => t.id !== id));
+      alert('Testimonial deleted.');
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  return (
+    <div className="bg-white border border-gray-200 p-8 architectural-card shadow-sm space-y-6">
+      <div className="flex justify-between items-end">
+        <div>
+          <h2 className="font-serif text-2xl font-bold text-dark">Client Testimonials</h2>
+          <p className="text-dark/60 font-sans text-xs mt-1">Manage reviews and quotes displayed in the homepage testimonial slider.</p>
+        </div>
+        <button
+          onClick={openAddModal}
+          className="architectural-btn bg-accent text-dark font-sans text-xs font-bold uppercase tracking-widest px-5 py-3 hover:bg-accent-mid transition-all flex items-center space-x-2 cursor-pointer"
+        >
+          <Plus size={14} />
+          <span>Add Testimonial</span>
+        </button>
+      </div>
+
+      <div className="space-y-4">
+        {testimonials.map((t) => (
+          <div key={t.id} className="border border-gray-200 p-6 architectural-card flex items-start justify-between bg-gray-50/50">
+            <div className="space-y-3 max-w-3xl">
+              <p className="font-serif text-sm italic font-bold text-dark leading-relaxed">"{t.quote}"</p>
+              <span className="text-xs font-bold text-accent uppercase tracking-wider block font-sans">
+                {t.clientName} — <span className="text-dark/50 normal-case font-normal">{t.clientTitle}, {t.company}</span>
+              </span>
+            </div>
+
+            <div className="flex space-x-3">
+              <button onClick={() => openEditModal(t)} className="text-primary hover:text-accent p-1 cursor-pointer"><Edit size={14} /></button>
+              <button onClick={() => handleDelete(t.id!)} className="text-red-700 hover:text-red-500 p-1 cursor-pointer"><Trash size={14} /></button>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {modalOpen && (
+        <div className="fixed inset-0 z-50 bg-dark/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white border-t-4 border-accent p-6 sm:p-8 max-w-md w-full relative architectural-card">
+            <button onClick={() => setModalOpen(false)} className="absolute top-4 right-4 text-dark hover:text-accent"><X size={20} /></button>
+            <h3 className="font-serif text-lg font-bold text-dark mb-6">{editMode ? 'Edit Testimonial' : 'Add Testimonial'}</h3>
+            
+            <form onSubmit={handleSave} className="space-y-4">
+              <div className="space-y-1">
+                <label className="text-[10px] font-bold uppercase tracking-wider text-dark/60 block">Quote Message *</label>
+                <textarea rows={4} required value={form.quote} onChange={(e) => setForm({...form, quote: e.target.value})} className="w-full bg-gray-50 border border-gray-200 px-3 py-2 text-xs focus:outline-none font-serif italic" />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[10px] font-bold uppercase tracking-wider text-dark/60 block">Client Name *</label>
+                <input type="text" required value={form.clientName} onChange={(e) => setForm({...form, clientName: e.target.value})} className="w-full bg-gray-50 border border-gray-200 px-3 py-2 text-xs focus:outline-none" />
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold uppercase tracking-wider text-dark/60 block">Client Title *</label>
+                  <input type="text" required value={form.clientTitle} onChange={(e) => setForm({...form, clientTitle: e.target.value})} className="w-full bg-gray-50 border border-gray-200 px-3 py-2 text-xs focus:outline-none" />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold uppercase tracking-wider text-dark/60 block">Company *</label>
+                  <input type="text" required value={form.company} onChange={(e) => setForm({...form, company: e.target.value})} className="w-full bg-gray-50 border border-gray-200 px-3 py-2 text-xs focus:outline-none" />
+                </div>
+              </div>
+
+              <button type="submit" className="architectural-btn w-full bg-accent text-dark font-sans text-xs font-bold uppercase tracking-widest py-3 hover:bg-accent-mid transition-all cursor-pointer">Save Testimonial</button>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* 7. IMAGE MANAGER (CLOUDINARY DIRECT UPLOADER) */
+function ImagesPanel({ uploadedImages, setUploadedImages }: { uploadedImages: string[]; setUploadedImages: React.Dispatch<React.SetStateAction<string[]>> }) {
+  const [uploading, setUploading] = useState(false);
+  const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
+
+  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!e.target.files?.[0]) return;
+    setUploading(true);
+
+    try {
+      const file = e.target.files[0];
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('upload_preset', 'enviromate_unsigned'); // unsigned preset
+
+      const res = await fetch(`https://api.cloudinary.com/v1_1/dpu3sdksr/image/upload`, {
+        method: 'POST',
+        body: formData
+      });
+
+      const data = await res.json();
+      if (data.secure_url) {
+        setUploadedImages((prev) => [data.secure_url, ...prev]);
+        alert('Image uploaded to Cloudinary successfully!');
+      } else {
+        throw new Error(data.error?.message || 'Upload failed');
+      }
+    } catch (err: any) {
+      console.error(err);
+      alert(`Upload failed: ${err.message}`);
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const copyToClipboard = (url: string) => {
+    navigator.clipboard.writeText(url);
+    setCopiedUrl(url);
+    setTimeout(() => setCopiedUrl(null), 2000);
+  };
+
+  return (
+    <div className="bg-white border border-gray-200 p-8 architectural-card shadow-sm space-y-8">
+      <div>
+        <h2 className="font-serif text-2xl font-bold text-dark">Cloudinary Image Asset Manager</h2>
+        <p className="text-dark/60 font-sans text-xs mt-1">Upload images directly to Cloudinary storage, generate secure URLs, and copy them for copy placement inside section documents.</p>
+      </div>
+
+      {/* File Upload Box */}
+      <div className="border-2 border-dashed border-gray-200 p-8 flex flex-col items-center justify-center space-y-4 hover:border-accent transition-colors">
+        <div className="text-gray-400"><ImageIcon size={48} /></div>
+        <div className="text-center">
+          <p className="text-xs text-dark/70 font-sans">Support WebP, JPEG, PNG formats</p>
+          <p className="text-[10px] text-dark/40 font-sans mt-1">File sizes up to 10MB</p>
+        </div>
+        <label className="architectural-btn bg-primary text-white font-sans text-xs font-bold uppercase tracking-widest px-6 py-3 cursor-pointer flex items-center space-x-2 hover:bg-primary-dark transition-colors">
+          <Upload size={14} />
+          <span>{uploading ? 'Uploading to Cloud...' : 'Choose File'}</span>
+          <input type="file" onChange={handleUpload} className="hidden" disabled={uploading} />
+        </label>
+      </div>
+
+      {/* List of uploaded files */}
+      {uploadedImages.length > 0 && (
+        <div className="space-y-4 border-t border-gray-100 pt-6">
+          <h4 className="font-serif text-sm font-bold text-dark uppercase tracking-wide">Recent Uploads</h4>
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-6">
+            {uploadedImages.map((url, idx) => (
+              <div key={idx} className="border border-gray-200 architectural-card overflow-hidden bg-gray-50 flex flex-col justify-between h-48 relative group">
+                <img src={url} alt="" className="w-full h-32 object-cover" />
+                <div className="p-2 flex items-center justify-between">
+                  <span className="text-[9px] font-mono font-bold truncate max-w-[120px]">{url}</span>
+                  <button 
+                    onClick={() => copyToClipboard(url)}
+                    className="text-primary hover:text-accent p-1 cursor-pointer"
+                    title="Copy URL"
+                  >
+                    {copiedUrl === url ? <Check size={14} className="text-accent" /> : <Copy size={14} />}
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
