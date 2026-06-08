@@ -15,11 +15,12 @@ import {
 import { 
   Layers, Palette, Briefcase, Users, MessageSquare, 
   Image as ImageIcon, Eye, LogOut, Plus, Trash, 
-  Edit, Save, Upload, Copy, Check, CheckSquare, X 
+  Edit, Save, Upload, Copy, Check, CheckSquare, X, Menu 
 } from 'lucide-react';
 
 export default function AdminDashboard() {
   const [activeTab, setActiveTab] = useState<'visibility' | 'sections' | 'branding' | 'projects' | 'team' | 'testimonials' | 'images'>('visibility');
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [branding, setBranding] = useState<BrandingSettings | null>(null);
   const [sections, setSections] = useState<{ [id: string]: SectionData }>({});
   const [projects, setProjects] = useState<ProjectData[]>([]);
@@ -90,9 +91,30 @@ export default function AdminDashboard() {
   };
 
   return (
-    <div className="min-h-screen flex bg-gray-50 font-sans">
+    <div className="min-h-screen flex flex-col lg:flex-row bg-gray-50 font-sans relative">
+      {/* Mobile Top Bar */}
+      <div className="lg:hidden flex items-center justify-between bg-white border-b border-gray-200 p-4 sticky top-0 z-40">
+        <div className="flex items-center">
+          <Image
+            src="/vulpine-logo.png"
+            alt="Vulpine Limited"
+            width={100}
+            height={32}
+            className="h-8 w-auto object-contain"
+          />
+        </div>
+        <button onClick={() => setIsSidebarOpen(!isSidebarOpen)} className="p-2 text-dark">
+          {isSidebarOpen ? <X size={24} /> : <Menu size={24} />}
+        </button>
+      </div>
+
+      {/* Mobile Overlay */}
+      {isSidebarOpen && (
+        <div className="fixed inset-0 bg-dark/50 z-40 lg:hidden" onClick={() => setIsSidebarOpen(false)} />
+      )}
+
       {/* Sidebar navigation */}
-      <aside className="w-64 bg-dark text-white flex flex-col justify-between shrink-0">
+      <aside className={`fixed lg:sticky top-0 left-0 z-50 h-screen w-64 bg-dark text-white flex flex-col justify-between shrink-0 transition-transform duration-300 ease-in-out ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full'} lg:translate-x-0`}>
         <div>
           {/* Header/Logo */}
           <div className="p-6 border-b border-primary/20">
@@ -112,43 +134,43 @@ export default function AdminDashboard() {
               active={activeTab === 'visibility'} 
               icon={Eye} 
               label="Visibility Toggle" 
-              onClick={() => setActiveTab('visibility')} 
+              onClick={() => { setActiveTab('visibility'); setIsSidebarOpen(false); }} 
             />
             <SidebarItem 
               active={activeTab === 'sections'} 
               icon={Layers} 
               label="Page Editor" 
-              onClick={() => setActiveTab('sections')} 
+              onClick={() => { setActiveTab('sections'); setIsSidebarOpen(false); }} 
             />
             <SidebarItem 
               active={activeTab === 'branding'} 
               icon={Palette} 
               label="Brand Settings" 
-              onClick={() => setActiveTab('branding')} 
+              onClick={() => { setActiveTab('branding'); setIsSidebarOpen(false); }} 
             />
             <SidebarItem 
               active={activeTab === 'projects'} 
               icon={Briefcase} 
               label="Projects Manager" 
-              onClick={() => setActiveTab('projects')} 
+              onClick={() => { setActiveTab('projects'); setIsSidebarOpen(false); }} 
             />
             <SidebarItem 
               active={activeTab === 'team'} 
               icon={Users} 
               label="Team Manager" 
-              onClick={() => setActiveTab('team')} 
+              onClick={() => { setActiveTab('team'); setIsSidebarOpen(false); }} 
             />
             <SidebarItem 
               active={activeTab === 'testimonials'} 
               icon={MessageSquare} 
               label="Testimonials" 
-              onClick={() => setActiveTab('testimonials')} 
+              onClick={() => { setActiveTab('testimonials'); setIsSidebarOpen(false); }} 
             />
             <SidebarItem 
               active={activeTab === 'images'} 
               icon={ImageIcon} 
               label="Image Manager" 
-              onClick={() => setActiveTab('images')} 
+              onClick={() => { setActiveTab('images'); setIsSidebarOpen(false); }} 
             />
           </nav>
         </div>
@@ -166,7 +188,7 @@ export default function AdminDashboard() {
       </aside>
 
       {/* Main Content Area */}
-      <main className="flex-grow p-8 sm:p-10 max-h-screen overflow-y-auto">
+      <main className="flex-1 p-4 sm:p-8 max-h-screen overflow-y-auto">
         {loading ? (
           <div className="h-full flex items-center justify-center text-dark/50 font-sans">
             Loading CMS data...
