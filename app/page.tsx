@@ -384,6 +384,7 @@ function SectionsPanel({ sections }: { sections: { [id: string]: SectionData } }
   const [selectedId, setSelectedId] = useState<string>('hero');
   const [editorForm, setEditorForm] = useState<SectionData | null>(null);
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
 
   useEffect(() => {
     if (sections[selectedId]) {
@@ -409,6 +410,60 @@ function SectionsPanel({ sections }: { sections: { [id: string]: SectionData } }
       alert('Failed to save section content.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleItemImageUpload = async (index: number, e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!e.target.files?.[0] || !editorForm) return;
+    setUploading(true);
+    const file = e.target.files[0];
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('upload_preset', 'enviromate_unsigned');
+    
+    try {
+      const res = await fetch(`https://api.cloudinary.com/v1_1/dpu3sdksr/image/upload`, {
+        method: 'POST',
+        body: formData
+      });
+      const data = await res.json();
+      if (data.secure_url) {
+        const newItems = [...(editorForm.items || [])];
+        newItems[index] = { ...newItems[index], image: data.secure_url };
+        handleFieldChange('items', newItems);
+      }
+    } catch (err) {
+      console.error(err);
+      alert('Upload failed.');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleSectionImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!e.target.files?.[0] || !editorForm) return;
+    setUploading(true);
+    const file = e.target.files[0];
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('upload_preset', 'enviromate_unsigned');
+    
+    try {
+      const res = await fetch(`https://api.cloudinary.com/v1_1/dpu3sdksr/image/upload`, {
+        method: 'POST',
+        body: formData
+      });
+      const data = await res.json();
+      if (data.secure_url) {
+        const newImages = [...(editorForm.images || [])];
+        newImages[0] = data.secure_url;
+        handleFieldChange('images', newImages);
+      }
+    } catch (err) {
+      console.error(err);
+      alert('Upload failed.');
+    } finally {
+      setUploading(false);
     }
   };
 
@@ -517,17 +572,138 @@ function SectionsPanel({ sections }: { sections: { [id: string]: SectionData } }
         {(editorForm.images !== undefined || selectedId === 'hero') && (
           <div className="space-y-2">
             <label className="text-[10px] font-bold uppercase tracking-wider text-dark/60 block">Background / Feature Image URL</label>
-            <input
-              type="text"
-              value={editorForm.images?.[0] || ''}
-              onChange={(e) => {
-                const newImages = [...(editorForm.images || [])];
-                newImages[0] = e.target.value;
-                handleFieldChange('images', newImages);
-              }}
-              placeholder="https://..."
-              className="w-full bg-gray-50 border border-gray-200 px-4 py-2.5 text-xs font-sans focus:outline-none"
-            />
+            <div className="flex items-center space-x-2">
+              <input
+                type="text"
+                value={editorForm.images?.[0] || ''}
+                onChange={(e) => {
+                  const newImages = [...(editorForm.images || [])];
+                  newImages[0] = e.target.value;
+                  handleFieldChange('images', newImages);
+                }}
+                placeholder="https://..."
+                className="flex-1 bg-gray-50 border border-gray-200 px-4 py-2.5 text-xs font-sans focus:outline-none"
+              />
+              <label className={`cursor-pointer border border-gray-200 px-4 py-2.5 text-[10px] font-bold uppercase flex items-center space-x-1 transition-colors ${uploading ? 'bg-gray-200 text-gray-500 cursor-not-allowed' : 'bg-gray-100 hover:bg-gray-200'}`}>
+                <Upload size={14} />
+                <span>{uploading ? 'Uploading...' : 'Upload'}</span>
+                <input type="file" className="hidden" accept="image/*" onChange={handleSectionImageUpload} disabled={uploading} />
+              </label>
+            </div>
+            {editorForm.images?.[0] && (
+              <div className="mt-4 w-full h-48 bg-gray-100 border border-gray-200 relative">
+                <img src={editorForm.images[0]} alt="Preview" className="w-full h-full object-cover" />
+              </div>
+            )}
+          </div>
+        )}
+
+        {selectedId === 'services' && (
+          <div className="space-y-4 pt-6 border-t border-gray-100">
+            <div className="flex justify-between items-center">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-dark/80">Service Divisions</h3>
+              <button
+                type="button"
+                onClick={() => {
+                  const newItems = [...(editorForm.items || [])];
+                  newItems.push({ id: `service_${Date.now()}`, title: 'New Service', description: '', icon: 'Building2', image: '' });
+                  handleFieldChange('items', newItems);
+                }}
+                className="text-[10px] bg-gray-100 px-3 py-1 font-bold uppercase tracking-wider hover:bg-gray-200 cursor-pointer"
+              >
+                + Add Service
+              </button>
+            </div>
+            
+            {(editorForm.items || []).map((item: any, idx: number) => (
+              <div key={item.id || idx} className="border border-gray-200 p-4 space-y-4 bg-gray-50/30">
+                <div className="flex justify-between items-center border-b border-gray-200 pb-2">
+                  <span className="text-[10px] font-bold text-dark/50">ITEM #{idx + 1}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const newItems = [...(editorForm.items || [])];
+                      newItems.splice(idx, 1);
+                      handleFieldChange('items', newItems);
+                    }}
+                    className="text-red-500 hover:text-red-700 p-1 cursor-pointer"
+                  >
+                    <Trash size={12} />
+                  </button>
+                </div>
+                
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-bold uppercase tracking-wider text-dark/60 block">Title</label>
+                    <input
+                      type="text"
+                      value={item.title || ''}
+                      onChange={(e) => {
+                        const newItems = [...(editorForm.items || [])];
+                        newItems[idx] = { ...newItems[idx], title: e.target.value };
+                        handleFieldChange('items', newItems);
+                      }}
+                      className="w-full bg-white border border-gray-200 px-3 py-2 text-xs focus:outline-none"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-bold uppercase tracking-wider text-dark/60 block">Lucide Icon Name</label>
+                    <input
+                      type="text"
+                      value={item.icon || ''}
+                      onChange={(e) => {
+                        const newItems = [...(editorForm.items || [])];
+                        newItems[idx] = { ...newItems[idx], icon: e.target.value };
+                        handleFieldChange('items', newItems);
+                      }}
+                      placeholder="e.g. Building2"
+                      className="w-full bg-white border border-gray-200 px-3 py-2 text-xs focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold uppercase tracking-wider text-dark/60 block">Description</label>
+                  <textarea
+                    rows={2}
+                    value={item.description || ''}
+                    onChange={(e) => {
+                      const newItems = [...(editorForm.items || [])];
+                      newItems[idx] = { ...newItems[idx], description: e.target.value };
+                      handleFieldChange('items', newItems);
+                    }}
+                    className="w-full bg-white border border-gray-200 px-3 py-2 text-xs focus:outline-none"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold uppercase tracking-wider text-dark/60 block">Image</label>
+                  <div className="flex items-center space-x-2">
+                    <input
+                      type="text"
+                      value={item.image || ''}
+                      onChange={(e) => {
+                        const newItems = [...(editorForm.items || [])];
+                        newItems[idx] = { ...newItems[idx], image: e.target.value };
+                        handleFieldChange('items', newItems);
+                      }}
+                      placeholder="Image URL"
+                      className="flex-1 bg-white border border-gray-200 px-3 py-2 text-xs focus:outline-none"
+                    />
+                    <label className={`cursor-pointer border border-gray-200 px-3 py-2 text-[10px] font-bold uppercase flex items-center space-x-1 ${uploading ? 'bg-gray-200 text-gray-500 cursor-not-allowed' : 'bg-gray-100 hover:bg-gray-200'}`}>
+                      <Upload size={12} />
+                      <span>{uploading ? 'Uploading...' : 'Upload'}</span>
+                      <input type="file" className="hidden" accept="image/*" onChange={(e) => handleItemImageUpload(idx, e)} disabled={uploading} />
+                    </label>
+                  </div>
+                  {item.image && (
+                    <div className="mt-2 w-full h-24 bg-gray-100 border border-gray-200 relative">
+                      <img src={item.image} alt="Preview" className="w-full h-full object-cover" />
+                    </div>
+                  )}
+                </div>
+              </div>
+            ))}
           </div>
         )}
       </form>
