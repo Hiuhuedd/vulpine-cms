@@ -706,6 +706,265 @@ function SectionsPanel({ sections }: { sections: { [id: string]: SectionData } }
             ))}
           </div>
         )}
+
+        {selectedId === 'stats' && (
+          <div className="space-y-4 pt-6 border-t border-gray-100">
+            <div className="flex justify-between items-center">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-dark/80">Stats Counter Items</h3>
+              <button
+                type="button"
+                onClick={() => {
+                  const newItems = [...(editorForm.items || [])];
+                  newItems.push({ label: 'New Stat', value: '10+', number: 10 });
+                  handleFieldChange('items', newItems);
+                }}
+                className="text-[10px] bg-gray-100 px-3 py-1 font-bold uppercase tracking-wider hover:bg-gray-200 cursor-pointer"
+              >
+                + Add Stat
+              </button>
+            </div>
+            
+            {(editorForm.items || []).map((item: any, idx: number) => (
+              <div key={idx} className="border border-gray-200 p-4 space-y-4 bg-gray-50/30">
+                <div className="flex justify-between items-center border-b border-gray-200 pb-2">
+                  <span className="text-[10px] font-bold text-dark/50">STAT ITEM #{idx + 1}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const newItems = [...(editorForm.items || [])];
+                      newItems.splice(idx, 1);
+                      handleFieldChange('items', newItems);
+                    }}
+                    className="text-red-500 hover:text-red-700 p-1 cursor-pointer"
+                  >
+                    <Trash size={12} />
+                  </button>
+                </div>
+                
+                <div className="grid grid-cols-3 gap-4">
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-bold uppercase tracking-wider text-dark/60 block">Label</label>
+                    <input
+                      type="text"
+                      value={item.label || ''}
+                      onChange={(e) => {
+                        const newItems = [...(editorForm.items || [])];
+                        newItems[idx] = { ...newItems[idx], label: e.target.value };
+                        handleFieldChange('items', newItems);
+                      }}
+                      className="w-full bg-white border border-gray-200 px-3 py-2 text-xs focus:outline-none"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-bold uppercase tracking-wider text-dark/60 block">Display Value (Suffix)</label>
+                    <input
+                      type="text"
+                      value={item.value || ''}
+                      onChange={(e) => {
+                        const newItems = [...(editorForm.items || [])];
+                        newItems[idx] = { ...newItems[idx], value: e.target.value };
+                        handleFieldChange('items', newItems);
+                      }}
+                      className="w-full bg-white border border-gray-200 px-3 py-2 text-xs focus:outline-none"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-bold uppercase tracking-wider text-dark/60 block">Target Number</label>
+                    <input
+                      type="number"
+                      value={item.number || 0}
+                      onChange={(e) => {
+                        const newItems = [...(editorForm.items || [])];
+                        newItems[idx] = { ...newItems[idx], number: parseInt(e.target.value) || 0 };
+                        handleFieldChange('items', newItems);
+                      }}
+                      className="w-full bg-white border border-gray-200 px-3 py-2 text-xs focus:outline-none"
+                    />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {selectedId === 'strengths' && (
+          <div className="space-y-4 pt-6 border-t border-gray-100">
+            <div className="flex justify-between items-center">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-dark/80">Pillars of Strength</h3>
+              <button
+                type="button"
+                onClick={() => {
+                  const newItems = [...(editorForm.items || [])];
+                  newItems.push({ title: 'New strength pillar', description: '' });
+                  handleFieldChange('items', newItems);
+                }}
+                className="text-[10px] bg-gray-100 px-3 py-1 font-bold uppercase tracking-wider hover:bg-gray-200 cursor-pointer"
+              >
+                + Add Strength
+              </button>
+            </div>
+            
+            {(editorForm.items || []).map((item: any, idx: number) => (
+              <div key={idx} className="border border-gray-200 p-4 space-y-4 bg-gray-50/30">
+                <div className="flex justify-between items-center border-b border-gray-200 pb-2">
+                  <span className="text-[10px] font-bold text-dark/50">STRENGTH ITEM #{idx + 1}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const newItems = [...(editorForm.items || [])];
+                      newItems.splice(idx, 1);
+                      handleFieldChange('items', newItems);
+                    }}
+                    className="text-red-500 hover:text-red-700 p-1 cursor-pointer"
+                  >
+                    <Trash size={12} />
+                  </button>
+                </div>
+                
+                <div className="space-y-2">
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-bold uppercase tracking-wider text-dark/60 block">Title</label>
+                    <input
+                      type="text"
+                      value={item.title || ''}
+                      onChange={(e) => {
+                        const newItems = [...(editorForm.items || [])];
+                        newItems[idx] = { ...newItems[idx], title: e.target.value };
+                        handleFieldChange('items', newItems);
+                      }}
+                      className="w-full bg-white border border-gray-200 px-3 py-2 text-xs focus:outline-none"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-bold uppercase tracking-wider text-dark/60 block">Description</label>
+                    <textarea
+                      rows={2}
+                      value={item.description || ''}
+                      onChange={(e) => {
+                        const newItems = [...(editorForm.items || [])];
+                        newItems[idx] = { ...newItems[idx], description: e.target.value };
+                        handleFieldChange('items', newItems);
+                      }}
+                      className="w-full bg-white border border-gray-200 px-3 py-2 text-xs focus:outline-none"
+                    />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {selectedId === 'about' && (
+          <div className="space-y-4 pt-6 border-t border-gray-100">
+            <div className="flex justify-between items-center">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-dark/80">Vision & Mission Statements</h3>
+              <button
+                type="button"
+                onClick={() => {
+                  const newItems = [...(editorForm.items || [])];
+                  newItems.push({ title: 'Statement Title', content: '' });
+                  handleFieldChange('items', newItems);
+                }}
+                className="text-[10px] bg-gray-100 px-3 py-1 font-bold uppercase tracking-wider hover:bg-gray-200 cursor-pointer"
+              >
+                + Add Statement
+              </button>
+            </div>
+            
+            {(editorForm.items || []).map((item: any, idx: number) => (
+              <div key={idx} className="border border-gray-200 p-4 space-y-4 bg-gray-50/30">
+                <div className="flex justify-between items-center border-b border-gray-200 pb-2">
+                  <span className="text-[10px] font-bold text-dark/50">STATEMENT ITEM #{idx + 1}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const newItems = [...(editorForm.items || [])];
+                      newItems.splice(idx, 1);
+                      handleFieldChange('items', newItems);
+                    }}
+                    className="text-red-500 hover:text-red-700 p-1 cursor-pointer"
+                  >
+                    <Trash size={12} />
+                  </button>
+                </div>
+                
+                <div className="space-y-2">
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-bold uppercase tracking-wider text-dark/60 block">Statement Title</label>
+                    <input
+                      type="text"
+                      value={item.title || ''}
+                      onChange={(e) => {
+                        const newItems = [...(editorForm.items || [])];
+                        newItems[idx] = { ...newItems[idx], title: e.target.value };
+                        handleFieldChange('items', newItems);
+                      }}
+                      className="w-full bg-white border border-gray-200 px-3 py-2 text-xs focus:outline-none"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-bold uppercase tracking-wider text-dark/60 block">Content</label>
+                    <textarea
+                      rows={3}
+                      value={item.content || ''}
+                      onChange={(e) => {
+                        const newItems = [...(editorForm.items || [])];
+                        newItems[idx] = { ...newItems[idx], content: e.target.value };
+                        handleFieldChange('items', newItems);
+                      }}
+                      className="w-full bg-white border border-gray-200 px-3 py-2 text-xs focus:outline-none"
+                    />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {selectedId === 'clients' && (
+          <div className="space-y-4 pt-6 border-t border-gray-100">
+            <div className="flex justify-between items-center">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-dark/80">Client Sectors & Partners</h3>
+              <button
+                type="button"
+                onClick={() => {
+                  const newItems = [...(editorForm.items || [])];
+                  newItems.push('New Sector');
+                  handleFieldChange('items', newItems);
+                }}
+                className="text-[10px] bg-gray-100 px-3 py-1 font-bold uppercase tracking-wider hover:bg-gray-200 cursor-pointer"
+              >
+                + Add Client Sector
+              </button>
+            </div>
+            
+            {(editorForm.items || []).map((item: string, idx: number) => (
+              <div key={idx} className="flex items-center space-x-2 border border-gray-200 p-3 bg-gray-50/30">
+                <input
+                  type="text"
+                  value={item || ''}
+                  onChange={(e) => {
+                    const newItems = [...(editorForm.items || [])];
+                    newItems[idx] = e.target.value;
+                    handleFieldChange('items', newItems);
+                  }}
+                  className="flex-grow bg-white border border-gray-200 px-3 py-2 text-xs focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const newItems = [...(editorForm.items || [])];
+                    newItems.splice(idx, 1);
+                    handleFieldChange('items', newItems);
+                  }}
+                  className="text-red-500 hover:text-red-700 p-2 cursor-pointer"
+                >
+                  <Trash size={14} />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
       </form>
 
       {/* Right side: Live Preview Frame */}
@@ -736,6 +995,18 @@ function SectionsPanel({ sections }: { sections: { [id: string]: SectionData } }
               </div>
               <h4 className="font-serif text-sm font-bold mt-3">{editorForm.heading}</h4>
               <p className="text-white/60 text-[11px] leading-relaxed">{editorForm.body}</p>
+              
+              {editorForm.items && editorForm.items.length > 0 && (
+                <div className="mt-4 pt-4 border-t border-white/10 space-y-3">
+                  <h5 className="text-[10px] font-bold uppercase tracking-wider text-accent">Statements:</h5>
+                  {editorForm.items.map((item: any, idx: number) => (
+                    <div key={idx} className="bg-white/5 border border-white/10 p-3">
+                      <h6 className="text-[10px] font-bold font-serif">{item.title}</h6>
+                      <p className="text-white/50 text-[9px] leading-relaxed mt-1">{item.content}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
@@ -747,7 +1018,73 @@ function SectionsPanel({ sections }: { sections: { [id: string]: SectionData } }
             </div>
           )}
 
-          {!['hero', 'about', 'cta'].includes(selectedId) && (
+          {selectedId === 'stats' && (
+            <div className="space-y-3">
+              <span className="text-[9px] text-accent uppercase font-bold">{selectedId.toUpperCase()}</span>
+              <div className="grid grid-cols-2 gap-4">
+                {(editorForm.items || []).map((item: any, idx: number) => (
+                  <div key={idx} className="bg-white/5 border border-white/10 p-4 text-center">
+                    <div className="text-accent font-serif text-lg font-bold">{item.value || '0'}</div>
+                    <div className="text-white/60 text-[9px] font-sans uppercase mt-1">{item.label || 'No Label'}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {selectedId === 'services' && (
+            <div className="space-y-3">
+              <span className="text-[9px] text-accent uppercase font-bold">{selectedId.toUpperCase()}</span>
+              <h4 className="font-serif text-sm font-bold">{editorForm.heading}</h4>
+              <p className="text-white/60 text-[10px]">{editorForm.subheading}</p>
+              <div className="grid grid-cols-1 gap-2 pt-2">
+                {(editorForm.items || []).map((item: any, idx: number) => (
+                  <div key={idx} className="bg-white/5 border border-white/10 p-3 flex items-start space-x-3">
+                    <div className="bg-accent/20 text-accent p-1.5 text-xs font-bold uppercase">
+                      {item.icon ? item.icon.substring(0, 2) : 'Zap'}
+                    </div>
+                    <div>
+                      <h5 className="text-[11px] font-bold font-serif">{item.title}</h5>
+                      <p className="text-white/50 text-[9px] leading-relaxed mt-1">{item.description}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {selectedId === 'strengths' && (
+            <div className="space-y-3">
+              <span className="text-[9px] text-accent uppercase font-bold">{selectedId.toUpperCase()}</span>
+              <h4 className="font-serif text-sm font-bold">{editorForm.heading}</h4>
+              <p className="text-white/60 text-[10px]">{editorForm.subheading}</p>
+              <div className="grid grid-cols-2 gap-2 pt-2">
+                {(editorForm.items || []).map((item: any, idx: number) => (
+                  <div key={idx} className="bg-white/5 border border-white/10 p-3">
+                    <h5 className="text-[10px] font-bold font-serif text-accent">{item.title}</h5>
+                    <p className="text-white/50 text-[9px] leading-relaxed mt-1">{item.description}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {selectedId === 'clients' && (
+            <div className="space-y-3">
+              <span className="text-[9px] text-accent uppercase font-bold">{selectedId.toUpperCase()}</span>
+              <h4 className="font-serif text-sm font-bold">{editorForm.heading}</h4>
+              <p className="text-white/60 text-[10px]">{editorForm.subheading}</p>
+              <div className="flex flex-wrap gap-2 pt-2">
+                {(editorForm.items || []).map((item: string, idx: number) => (
+                  <span key={idx} className="bg-white/5 border border-white/10 text-[9px] px-2.5 py-1 text-white/80 font-sans uppercase">
+                    {item}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {!['hero', 'about', 'cta', 'stats', 'services', 'strengths', 'clients'].includes(selectedId) && (
             <div className="text-center text-white/40 text-xs font-sans py-12">
               Structured grid section. Fields update metadata details.
             </div>
