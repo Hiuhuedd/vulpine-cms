@@ -15,11 +15,11 @@ import {
 import { 
   Layers, Palette, Briefcase, Users, MessageSquare, 
   Image as ImageIcon, Eye, LogOut, Plus, Trash, 
-  Edit, Save, Upload, Copy, Check, CheckSquare, X, Menu 
+  Edit, Save, Upload, Copy, Check, CheckSquare, X, Menu, Phone, LayoutPanelTop 
 } from 'lucide-react';
 
 export default function AdminDashboard() {
-  const [activeTab, setActiveTab] = useState<'visibility' | 'sections' | 'branding' | 'projects' | 'team' | 'testimonials' | 'images'>('visibility');
+  const [activeTab, setActiveTab] = useState<'visibility' | 'sections' | 'branding' | 'projects' | 'team' | 'testimonials' | 'images' | 'contact' | 'banners'>('visibility');
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [branding, setBranding] = useState<BrandingSettings | null>(null);
   const [sections, setSections] = useState<{ [id: string]: SectionData }>({});
@@ -59,14 +59,13 @@ export default function AdminDashboard() {
     };
     fetchProjects();
 
-    // 4. Team
-    const fetchTeam = async () => {
-      const snap = await getDocs(collection(db, 'team'));
+    // 4. Team — real-time listener
+    const teamRef = collection(db, 'team');
+    const unsubTeam = onSnapshot(teamRef, (snap) => {
       const list: TeamMemberData[] = [];
-      snap.forEach((doc) => list.push(doc.data() as TeamMemberData));
+      snap.forEach((d) => list.push({ ...d.data(), id: d.id } as TeamMemberData));
       setTeam(list);
-    };
-    fetchTeam();
+    });
 
     // 5. Testimonials
     const fetchTestimonials = async () => {
@@ -81,6 +80,7 @@ export default function AdminDashboard() {
     return () => {
       unsubBrand();
       unsubSections();
+      unsubTeam();
     };
   }, []);
 
@@ -172,6 +172,18 @@ export default function AdminDashboard() {
               label="Image Manager" 
               onClick={() => { setActiveTab('images'); setIsSidebarOpen(false); }} 
             />
+            <SidebarItem 
+              active={activeTab === 'contact'} 
+              icon={Phone} 
+              label="Contact Info" 
+              onClick={() => { setActiveTab('contact'); setIsSidebarOpen(false); }} 
+            />
+            <SidebarItem 
+              active={activeTab === 'banners'} 
+              icon={LayoutPanelTop} 
+              label="Page Banners" 
+              onClick={() => { setActiveTab('banners'); setIsSidebarOpen(false); }} 
+            />
           </nav>
         </div>
 
@@ -229,6 +241,16 @@ export default function AdminDashboard() {
             {/* Image Upload Manager Panel */}
             {activeTab === 'images' && (
               <ImagesPanel uploadedImages={uploadedImages} setUploadedImages={setUploadedImages} />
+            )}
+
+            {/* Contact Info Editor Panel */}
+            {activeTab === 'contact' && (
+              <ContactInfoPanel />
+            )}
+
+            {/* Page Banners Panel */}
+            {activeTab === 'banners' && (
+              <PageBannersPanel />
             )}
 
           </div>
@@ -674,6 +696,53 @@ function SectionsPanel({ sections }: { sections: { [id: string]: SectionData } }
                     }}
                     className="w-full bg-white border border-gray-200 px-3 py-2 text-xs focus:outline-none"
                   />
+                </div>
+
+                {/* Details / Scope Breakdown sub-list */}
+                <div className="space-y-2 pt-2 border-t border-gray-100">
+                  <div className="flex items-center justify-between">
+                    <label className="text-[10px] font-bold uppercase tracking-wider text-dark/60 block">Scope Breakdown (bullet points)</label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const newItems = [...(editorForm.items || [])];
+                        const details = [...(newItems[idx].details || []), ''];
+                        newItems[idx] = { ...newItems[idx], details };
+                        handleFieldChange('items', newItems);
+                      }}
+                      className="text-[10px] bg-gray-100 px-2 py-1 font-bold uppercase tracking-wider hover:bg-gray-200 cursor-pointer"
+                    >+ Add Line</button>
+                  </div>
+                  {(item.details || []).map((detail: string, dIdx: number) => (
+                    <div key={dIdx} className="flex items-center space-x-2">
+                      <input
+                        type="text"
+                        value={detail || ''}
+                        onChange={(e) => {
+                          const newItems = [...(editorForm.items || [])];
+                          const details = [...(newItems[idx].details || [])];
+                          details[dIdx] = e.target.value;
+                          newItems[idx] = { ...newItems[idx], details };
+                          handleFieldChange('items', newItems);
+                        }}
+                        className="flex-grow bg-white border border-gray-200 px-3 py-1.5 text-xs focus:outline-none"
+                        placeholder="e.g. Foundational marking & excavation"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const newItems = [...(editorForm.items || [])];
+                          const details = [...(newItems[idx].details || [])];
+                          details.splice(dIdx, 1);
+                          newItems[idx] = { ...newItems[idx], details };
+                          handleFieldChange('items', newItems);
+                        }}
+                        className="text-red-500 hover:text-red-700 p-1 cursor-pointer"
+                      >
+                        <Trash size={11} />
+                      </button>
+                    </div>
+                  ))}
                 </div>
 
                 <div className="space-y-1">
@@ -1768,6 +1837,242 @@ function ImagesPanel({ uploadedImages, setUploadedImages }: { uploadedImages: st
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/* 8. CONTACT INFO PANEL */
+function ContactInfoPanel() {
+  const [form, setForm] = useState({
+    address: 'Kangundo Road, Block 2/589, Embakasi, Nairobi',
+    email: 'vulpineltd@gmail.com',
+    phone: '+254 720 999 925',
+    poBox: '269-00400, Nairobi, Kenya',
+  });
+  const [saving, setSaving] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    const ref = doc(db, 'settings', 'contact');
+    const unsub = onSnapshot(ref, (snap) => {
+      if (snap.exists()) {
+        const d = snap.data();
+        setForm(prev => ({
+          address: d.address ?? prev.address,
+          email: d.email ?? prev.email,
+          phone: d.phone ?? prev.phone,
+          poBox: d.poBox ?? prev.poBox,
+        }));
+      }
+      setLoaded(true);
+    });
+    return () => unsub();
+  }, []);
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await setDoc(doc(db, 'settings', 'contact'), form);
+      alert('Contact info updated! Live website is now updated.');
+    } catch (err) {
+      console.error(err);
+      alert('Failed to save contact info.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (!loaded) return <div className="font-sans text-sm text-dark/50 p-8">Loading contact info...</div>;
+
+  return (
+    <form onSubmit={handleSave} className="bg-white border border-gray-200 p-8 architectural-card shadow-sm space-y-8">
+      <div className="flex justify-between items-end">
+        <div>
+          <h2 className="font-serif text-2xl font-bold text-dark">Contact Information Editor</h2>
+          <p className="text-dark/60 font-sans text-xs mt-1">Update the address, email, phone, and P.O. Box shown on the public Contact page.</p>
+        </div>
+        <button
+          type="submit"
+          disabled={saving}
+          className="architectural-btn bg-primary text-white font-sans text-xs font-bold uppercase tracking-widest px-6 py-3 hover:bg-primary-dark transition-all flex items-center space-x-2 cursor-pointer"
+        >
+          <Save size={14} />
+          <span>{saving ? 'Saving...' : 'Save Contact Info'}</span>
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+        <div className="space-y-2 sm:col-span-2">
+          <label className="text-[10px] font-bold uppercase tracking-wider text-dark/60 block">Office Address</label>
+          <input
+            type="text"
+            value={form.address}
+            onChange={(e) => setForm(p => ({ ...p, address: e.target.value }))}
+            className="w-full bg-gray-50 border border-gray-200 px-4 py-2.5 text-xs font-sans focus:outline-none"
+            placeholder="Kangundo Road, Block 2/589, Embakasi, Nairobi"
+          />
+        </div>
+
+        <div className="space-y-2">
+          <label className="text-[10px] font-bold uppercase tracking-wider text-dark/60 block">Email Address</label>
+          <input
+            type="email"
+            value={form.email}
+            onChange={(e) => setForm(p => ({ ...p, email: e.target.value }))}
+            className="w-full bg-gray-50 border border-gray-200 px-4 py-2.5 text-xs font-sans focus:outline-none"
+            placeholder="vulpineltd@gmail.com"
+          />
+        </div>
+
+        <div className="space-y-2">
+          <label className="text-[10px] font-bold uppercase tracking-wider text-dark/60 block">Phone Number</label>
+          <input
+            type="text"
+            value={form.phone}
+            onChange={(e) => setForm(p => ({ ...p, phone: e.target.value }))}
+            className="w-full bg-gray-50 border border-gray-200 px-4 py-2.5 text-xs font-sans focus:outline-none"
+            placeholder="+254 720 999 925"
+          />
+        </div>
+
+        <div className="space-y-2 sm:col-span-2">
+          <label className="text-[10px] font-bold uppercase tracking-wider text-dark/60 block">P.O. Box</label>
+          <input
+            type="text"
+            value={form.poBox}
+            onChange={(e) => setForm(p => ({ ...p, poBox: e.target.value }))}
+            className="w-full bg-gray-50 border border-gray-200 px-4 py-2.5 text-xs font-sans focus:outline-none"
+            placeholder="269-00400, Nairobi, Kenya"
+          />
+        </div>
+      </div>
+
+      {/* Live Preview */}
+      <div className="border-t border-gray-100 pt-6 space-y-3">
+        <h4 className="text-[10px] font-bold uppercase tracking-wider text-dark/60">Preview</h4>
+        <div className="bg-dark text-white p-6 space-y-3 text-xs font-sans">
+          <div><span className="text-accent font-bold uppercase tracking-wider text-[9px] mr-2">Address:</span>{form.address}</div>
+          <div><span className="text-accent font-bold uppercase tracking-wider text-[9px] mr-2">Email:</span>{form.email}</div>
+          <div><span className="text-accent font-bold uppercase tracking-wider text-[9px] mr-2">Phone:</span>{form.phone}</div>
+          <div><span className="text-accent font-bold uppercase tracking-wider text-[9px] mr-2">P.O. Box:</span>{form.poBox}</div>
+        </div>
+      </div>
+    </form>
+  );
+}
+
+/* 9. PAGE BANNERS PANEL */
+const PAGE_KEYS = [
+  { id: 'services',  label: 'Services Page',  fallback: 'https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&w=1200&q=80' },
+  { id: 'team',      label: 'Team Page',       fallback: 'https://images.unsplash.com/photo-1541888946425-d81bb19240f5?auto=format&fit=crop&w=1200&q=80' },
+  { id: 'contact',   label: 'Contact Page',    fallback: 'https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&w=1200&q=80' },
+  { id: 'ppp',       label: 'PPP Page',        fallback: 'https://images.unsplash.com/photo-1541888946425-d81bb19240f5?auto=format&fit=crop&w=1200&q=80' },
+  { id: 'about',     label: 'About Page',      fallback: 'https://images.unsplash.com/photo-1541888946425-d81bb19240f5?auto=format&fit=crop&w=1200&q=80' },
+  { id: 'projects',  label: 'Projects Page',   fallback: 'https://images.unsplash.com/photo-1541888946425-d81bb19240f5?auto=format&fit=crop&w=1200&q=80' },
+];
+
+function PageBannersPanel() {
+  const [banners, setBanners] = useState<{ [key: string]: string }>({});
+  const [saving, setSaving] = useState<string | null>(null);
+  const [uploading, setUploading] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    const ref = doc(db, 'settings', 'pageHeroes');
+    const unsub = onSnapshot(ref, (snap) => {
+      if (snap.exists()) setBanners(snap.data() as { [key: string]: string });
+      setLoaded(true);
+    }, () => setLoaded(true));
+    return () => unsub();
+  }, []);
+
+  const saveBanner = async (pageId: string) => {
+    setSaving(pageId);
+    try {
+      await setDoc(doc(db, 'settings', 'pageHeroes'), { ...banners }, { merge: true });
+      alert(`${pageId} banner saved! Live website updated.`);
+    } catch (err) {
+      console.error(err);
+      alert('Failed to save banner.');
+    } finally {
+      setSaving(null);
+    }
+  };
+
+  const handleUpload = async (pageId: string, e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!e.target.files?.[0]) return;
+    setUploading(pageId);
+    try {
+      const file = e.target.files[0];
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('upload_preset', 'enviromate_unsigned');
+      const res = await fetch('https://api.cloudinary.com/v1_1/dpu3sdksr/image/upload', { method: 'POST', body: formData });
+      const data = await res.json();
+      if (data.secure_url) {
+        setBanners(prev => ({ ...prev, [pageId]: data.secure_url }));
+      }
+    } catch (err) {
+      console.error(err);
+      alert('Upload failed.');
+    } finally {
+      setUploading(null);
+    }
+  };
+
+  if (!loaded) return <div className="font-sans text-sm text-dark/50 p-8">Loading banners...</div>;
+
+  return (
+    <div className="bg-white border border-gray-200 p-8 architectural-card shadow-sm space-y-8">
+      <div>
+        <h2 className="font-serif text-2xl font-bold text-dark">Page Hero Banners</h2>
+        <p className="text-dark/60 font-sans text-xs mt-1">Upload or paste a URL for each page's hero background image. Changes go live immediately.</p>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {PAGE_KEYS.map(({ id, label, fallback }) => {
+          const currentImage = banners[id] || fallback;
+          return (
+            <div key={id} className="border border-gray-200 architectural-card overflow-hidden">
+              {/* Preview thumbnail */}
+              <div className="relative w-full h-32 bg-gray-100">
+                <img src={currentImage} alt={label} className="w-full h-full object-cover" />
+                <div className="absolute inset-0 bg-dark/40 flex items-end p-3">
+                  <span className="text-white text-[10px] font-bold uppercase tracking-widest">{label}</span>
+                </div>
+              </div>
+
+              <div className="p-4 space-y-3">
+                {/* URL input */}
+                <div className="flex items-center space-x-2">
+                  <input
+                    type="text"
+                    value={banners[id] || ''}
+                    onChange={(e) => setBanners(prev => ({ ...prev, [id]: e.target.value }))}
+                    placeholder={fallback}
+                    className="flex-1 bg-gray-50 border border-gray-200 px-3 py-2 text-[10px] font-mono focus:outline-none"
+                  />
+                  <label className={`cursor-pointer border border-gray-200 px-3 py-2 text-[10px] font-bold uppercase flex items-center space-x-1 ${uploading === id ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-gray-100 hover:bg-gray-200'}`}>
+                    <Upload size={12} />
+                    <span>{uploading === id ? '...' : 'Upload'}</span>
+                    <input type="file" className="hidden" accept="image/*" disabled={uploading === id} onChange={(e) => handleUpload(id, e)} />
+                  </label>
+                </div>
+
+                <button
+                  onClick={() => saveBanner(id)}
+                  disabled={saving === id}
+                  className="architectural-btn w-full bg-primary text-white font-sans text-[10px] font-bold uppercase tracking-widest py-2 hover:bg-primary-dark transition-all flex items-center justify-center space-x-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  <Save size={12} />
+                  <span>{saving === id ? 'Saving...' : `Save ${label}`}</span>
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
