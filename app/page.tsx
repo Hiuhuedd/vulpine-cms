@@ -230,7 +230,7 @@ export default function AdminDashboard() {
 
             {/* Team Manager Panel */}
             {activeTab === 'team' && (
-              <TeamPanel initialTeam={team} />
+              <TeamPanel />
             )}
 
             {/* Testimonials Manager Panel */}
@@ -425,7 +425,9 @@ function SectionsPanel({ sections }: { sections: { [id: string]: SectionData } }
     if (!editorForm) return;
     setSaving(true);
     try {
-      await setDoc(doc(db, 'sections', selectedId), editorForm);
+      // Always preserve visible flag — default to true so sections never silently disappear
+      const payload = { ...editorForm, visible: editorForm.visible ?? true };
+      await setDoc(doc(db, 'sections', selectedId), payload);
       alert(`Section ${selectedId} content updated successfully!`);
     } catch (err) {
       console.error(err);
@@ -1448,8 +1450,9 @@ function ProjectsPanel({ initialProjects }: { initialProjects: ProjectData[] }) 
 }
 
 /* 5. TEAM MANAGER PANEL */
-function TeamPanel({ initialTeam }: { initialTeam: TeamMemberData[] }) {
-  const [team, setTeam] = useState<TeamMemberData[]>(initialTeam);
+function TeamPanel() {
+  const [team, setTeam] = useState<TeamMemberData[]>([]);
+  const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [editMode, setEditMode] = useState(false);
   const [form, setForm] = useState<TeamMemberData>({
@@ -1462,16 +1465,23 @@ function TeamPanel({ initialTeam }: { initialTeam: TeamMemberData[] }) {
   });
   const [uploading, setUploading] = useState(false);
 
+  // Own real-time listener — never goes stale
+  useEffect(() => {
+    const unsub = onSnapshot(collection(db, 'team'), (snap) => {
+      const list: TeamMemberData[] = [];
+      snap.forEach((d) => list.push({ ...d.data(), id: d.id } as TeamMemberData));
+      setTeam(list);
+      setLoading(false);
+    }, (err) => {
+      console.error('TeamPanel listener error:', err);
+      setLoading(false);
+    });
+    return () => unsub();
+  }, []);
+
   const openAddModal = () => {
     setEditMode(false);
-    setForm({
-      id: 'team_' + Date.now(),
-      name: '',
-      title: '',
-      bio: '',
-      photo: '',
-      visible: true
-    });
+    setForm({ id: 'team_' + Date.now(), name: '', title: '', bio: '', photo: '', visible: true });
     setModalOpen(true);
   };
 
@@ -1483,29 +1493,35 @@ function TeamPanel({ initialTeam }: { initialTeam: TeamMemberData[] }) {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.name || !form.title || !form.photo) {
-      alert('Missing Name, Title or Photo.');
+    if (!form.name || !form.title) {
+      alert('Name and Title are required.');
+      return;
+    }
+    if (!form.id) {
+      alert('Member ID is missing. Please close and reopen the form.');
       return;
     }
     try {
-      await setDoc(doc(db, 'team', form.id!), form);
-      alert('Member saved successfully!');
-      if (editMode) {
-        setTeam((prev) => prev.map((t) => t.id === form.id ? form : t));
-      } else {
-        setTeam((prev) => [...prev, form]);
-      }
+      await setDoc(doc(db, 'team', form.id), {
+        name: form.name,
+        title: form.title,
+        bio: form.bio,
+        photo: form.photo,
+        visible: form.visible ?? true,
+      });
+      alert(editMode ? 'Member updated! Website updated live.' : 'Member added!');
       setModalOpen(false);
-    } catch (err) {
-      console.error(err);
+    } catch (err: any) {
+      console.error('Save error:', err);
+      alert('Failed to save: ' + (err?.message || 'Unknown error'));
     }
   };
 
   const handleDelete = async (id: string) => {
+    if (!id) { alert('Cannot delete: member has no Firestore ID.'); return; }
     if (!confirm('Delete this team member?')) return;
     try {
       await deleteDoc(doc(db, 'team', id));
-      setTeam((prev) => prev.filter((t) => t.id !== id));
       alert('Member deleted.');
     } catch (err) {
       console.error(err);
@@ -1520,15 +1536,9 @@ function TeamPanel({ initialTeam }: { initialTeam: TeamMemberData[] }) {
       const formData = new FormData();
       formData.append('file', file);
       formData.append('upload_preset', 'enviromate_unsigned');
-
-      const res = await fetch(`https://api.cloudinary.com/v1_1/dpu3sdksr/image/upload`, {
-        method: 'POST',
-        body: formData
-      });
+      const res = await fetch(`https://api.cloudinary.com/v1_1/dpu3sdksr/image/upload`, { method: 'POST', body: formData });
       const data = await res.json();
-      if (data.secure_url) {
-        setForm((prev) => ({ ...prev, photo: data.secure_url }));
-      }
+      if (data.secure_url) setForm((prev) => ({ ...prev, photo: data.secure_url }));
     } catch (err) {
       console.error(err);
     } finally {
@@ -1543,69 +1553,96 @@ function TeamPanel({ initialTeam }: { initialTeam: TeamMemberData[] }) {
           <h2 className="font-serif text-2xl font-bold text-dark">Team Roster Manager</h2>
           <p className="text-dark/60 font-sans text-xs mt-1">Manage profiles of managing directors, board leaders, and technical experts.</p>
         </div>
-        <button
-          onClick={openAddModal}
-          className="architectural-btn bg-accent text-dark font-sans text-xs font-bold uppercase tracking-widest px-5 py-3 hover:bg-accent-mid transition-all flex items-center space-x-2 cursor-pointer"
-        >
+        <button onClick={openAddModal} className="architectural-btn bg-accent text-dark font-sans text-xs font-bold uppercase tracking-widest px-5 py-3 hover:bg-accent-mid transition-all flex items-center space-x-2 cursor-pointer">
           <Plus size={14} />
           <span>Add Member</span>
         </button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {team.map((member) => (
-          <div key={member.id} className="border border-gray-200 p-4 architectural-card flex space-x-4 items-start justify-between">
-            <div className="flex space-x-4 items-start">
-              <img src={member.photo} alt="" className="w-16 h-20 object-cover bg-gray-100" />
-              <div>
-                <h4 className="font-serif text-sm font-bold text-dark">{member.name}</h4>
-                <p className="text-[10px] font-bold text-accent uppercase tracking-wider">{member.title}</p>
-                <p className="text-[11px] text-dark/60 font-sans line-clamp-2 mt-2 leading-relaxed">{member.bio}</p>
+      {loading ? (
+        <div className="text-dark/50 font-sans text-sm py-8 text-center">Loading team...</div>
+      ) : team.length === 0 ? (
+        <div className="text-dark/50 font-sans text-sm py-8 text-center">No team members yet. Add one above.</div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {team.map((member) => (
+            <div key={member.id} className="border border-gray-200 p-4 architectural-card flex space-x-4 items-start justify-between">
+              <div className="flex space-x-4 items-start">
+                {member.photo ? (
+                  <img src={member.photo} alt="" className="w-16 h-20 object-cover bg-gray-100" />
+                ) : (
+                  <div className="w-16 h-20 bg-gray-100 flex items-center justify-center text-dark/30 text-[10px] uppercase tracking-wide">No photo</div>
+                )}
+                <div>
+                  <h4 className="font-serif text-sm font-bold text-dark">{member.name}</h4>
+                  <p className="text-[10px] font-bold text-accent uppercase tracking-wider">{member.title}</p>
+                  <p className="text-[11px] text-dark/60 font-sans line-clamp-2 mt-2 leading-relaxed">{member.bio}</p>
+                  {member.id && <p className="text-[9px] text-dark/30 font-mono mt-1">ID: {member.id}</p>}
+                </div>
+              </div>
+              <div className="flex flex-col space-y-2 shrink-0">
+                <button onClick={() => openEditModal(member)} className="text-primary hover:text-accent p-1 cursor-pointer" title="Edit"><Edit size={14} /></button>
+                <button onClick={() => handleDelete(member.id!)} className="text-red-700 hover:text-red-500 p-1 cursor-pointer" title="Delete"><Trash size={14} /></button>
               </div>
             </div>
-
-            <div className="flex flex-col space-y-2 shrink-0">
-              <button onClick={() => openEditModal(member)} className="text-primary hover:text-accent p-1 cursor-pointer"><Edit size={14} /></button>
-              <button onClick={() => handleDelete(member.id!)} className="text-red-700 hover:text-red-500 p-1 cursor-pointer"><Trash size={14} /></button>
-            </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
 
       {modalOpen && (
         <div className="fixed inset-0 z-50 bg-dark/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white border-t-4 border-accent p-6 sm:p-8 max-w-md w-full relative architectural-card">
-            <button onClick={() => setModalOpen(false)} className="absolute top-4 right-4 text-dark hover:text-accent"><X size={20} /></button>
-            <h3 className="font-serif text-lg font-bold text-dark mb-6">{editMode ? 'Edit Member details' : 'Add New Member'}</h3>
-            
+          <div className="bg-white border-t-4 border-accent p-6 sm:p-8 max-w-md w-full relative architectural-card overflow-y-auto max-h-[90vh]">
+            <button onClick={() => setModalOpen(false)} className="absolute top-4 right-4 text-dark hover:text-accent cursor-pointer"><X size={20} /></button>
+            <h3 className="font-serif text-lg font-bold text-dark mb-1">{editMode ? 'Edit Member' : 'Add New Member'}</h3>
+            {form.id && <p className="text-[9px] font-mono text-dark/30 mb-5">Doc ID: {form.id}</p>}
+
             <form onSubmit={handleSave} className="space-y-4">
               <div className="space-y-1">
                 <label className="text-[10px] font-bold uppercase tracking-wider text-dark/60 block">Full Name *</label>
-                <input type="text" required value={form.name} onChange={(e) => setForm({...form, name: e.target.value})} className="w-full bg-gray-50 border border-gray-200 px-3 py-2 text-xs" />
+                <input type="text" required value={form.name} onChange={(e) => setForm({...form, name: e.target.value})} className="w-full bg-gray-50 border border-gray-200 px-3 py-2 text-xs focus:outline-none" />
               </div>
 
               <div className="space-y-1">
                 <label className="text-[10px] font-bold uppercase tracking-wider text-dark/60 block">Title / Position *</label>
-                <input type="text" required value={form.title} onChange={(e) => setForm({...form, title: e.target.value})} className="w-full bg-gray-50 border border-gray-200 px-3 py-2 text-xs" />
+                <input type="text" required value={form.title} onChange={(e) => setForm({...form, title: e.target.value})} className="w-full bg-gray-50 border border-gray-200 px-3 py-2 text-xs focus:outline-none" />
               </div>
 
               <div className="space-y-1">
-                <label className="text-[10px] font-bold uppercase tracking-wider text-dark/60 block">Bio Paragraph *</label>
-                <textarea rows={3} required value={form.bio} onChange={(e) => setForm({...form, bio: e.target.value})} className="w-full bg-gray-50 border border-gray-200 px-3 py-2 text-xs" />
+                <label className="text-[10px] font-bold uppercase tracking-wider text-dark/60 block">Bio Paragraph</label>
+                <textarea rows={3} value={form.bio} onChange={(e) => setForm({...form, bio: e.target.value})} className="w-full bg-gray-50 border border-gray-200 px-3 py-2 text-xs focus:outline-none" />
               </div>
 
               <div className="space-y-2">
-                <label className="text-[10px] font-bold uppercase tracking-wider text-dark/60 block">Photo Image *</label>
-                {form.photo && <img src={form.photo} alt="" className="w-16 h-20 object-cover border border-gray-200" />}
-                
+                <label className="text-[10px] font-bold uppercase tracking-wider text-dark/60 block">Photo</label>
+                {form.photo && <img src={form.photo} alt="" className="w-16 h-20 object-cover border border-gray-200 mb-2" />}
+                {/* URL input */}
+                <input
+                  type="text"
+                  value={form.photo}
+                  onChange={(e) => setForm({...form, photo: e.target.value})}
+                  placeholder="Paste image URL here..."
+                  className="w-full bg-gray-50 border border-gray-200 px-3 py-2 text-xs font-mono focus:outline-none"
+                />
+                {/* Upload button */}
                 <div className="flex items-center justify-between bg-gray-50 border border-dashed border-gray-300 p-3">
-                  <span className="text-[10px] text-dark/50">Upload from local device</span>
+                  <span className="text-[10px] text-dark/50">Or upload from device</span>
                   <label className="architectural-btn flex items-center space-x-1 bg-primary text-white text-[9px] font-bold uppercase px-3 py-1.5 cursor-pointer">
                     <Upload size={10} />
                     <span>{uploading ? 'Uploading...' : 'Upload File'}</span>
-                    <input type="file" onChange={handlePhotoUpload} className="hidden" disabled={uploading} />
+                    <input type="file" onChange={handlePhotoUpload} className="hidden" disabled={uploading} accept="image/*" />
                   </label>
                 </div>
+              </div>
+
+              <div className="flex items-center space-x-2 pt-1">
+                <input
+                  id="member-visible"
+                  type="checkbox"
+                  checked={form.visible !== false}
+                  onChange={(e) => setForm({...form, visible: e.target.checked})}
+                  className="accent-primary"
+                />
+                <label htmlFor="member-visible" className="text-[10px] font-bold uppercase tracking-wider text-dark/60 cursor-pointer">Visible on website</label>
               </div>
 
               <button type="submit" className="architectural-btn w-full bg-accent text-dark font-sans text-xs font-bold uppercase tracking-widest py-3 hover:bg-accent-mid transition-all cursor-pointer">Save Profile</button>
@@ -1858,10 +1895,10 @@ function ContactInfoPanel() {
       if (snap.exists()) {
         const d = snap.data();
         setForm(prev => ({
-          address: d.address ?? prev.address,
-          email: d.email ?? prev.email,
-          phone: d.phone ?? prev.phone,
-          poBox: d.poBox ?? prev.poBox,
+          address: d.address || prev.address,
+          email: d.email || prev.email,
+          phone: d.phone || prev.phone,
+          poBox: d.poBox || prev.poBox,
         }));
       }
       setLoaded(true);
